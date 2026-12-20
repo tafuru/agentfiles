@@ -8,14 +8,14 @@ For a new or fully revised description, use the project's template or the [fallb
 
 ## Write the title and Summary for reuse
 
-For new PRs, text drafts and authorized title edits, use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Follow the project's vocabulary and the [commit subject defaults](../../git-workflow/references/commits.md#message-defaults). Choose the type for the whole PR. Use `type: description` or `type(scope): description`, with `!` immediately before the colon for a breaking change. Describe the outcome in the imperative. Aim for 72 characters or fewer without a final period. Keep Draft status and issue links out of the title.
+For new PRs, text drafts and authorized title edits, use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Follow the project's vocabulary and the [commit subject defaults](../../git-workflow/references/commits.md#message-defaults). Choose the type for the whole PR. Use `type: description` or `type(scope): description`, with `!` immediately before the colon for a breaking change. Describe the outcome in the imperative. Keep the title within 72 characters and omit the final period, Draft status, issue references and PR numbers. Add the PR number only when preparing the squash commit.
 
 Write a self-contained Summary explaining what changes and why. Include material trade-offs or migration impact. It should read naturally as the body of a squash commit. Keep verification, issue links and review guidance separate. Use the equivalent overview in a required project template.
 
-For example, this title and Summary produce the following [squash message](merge-policy.md) when the message can be set directly.
+For example, a direct [squash](merge-policy.md#prepare-the-squash-message) of PR #123 titled `fix(import): preserve saved records when validation fails` produces this message.
 
 ```text
-fix(import): preserve saved records when validation fails
+fix(import): preserve saved records when validation fails (#123)
 
 Validate the replacement file before updating the collection so that an
 invalid import leaves the previous records available.
