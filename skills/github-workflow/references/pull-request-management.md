@@ -12,13 +12,29 @@ Before opening a PR, including a Draft, or sending a revised patch, inspect the 
 
 Resolve blocking findings within scope and repeat affected checks and independent review after fixes. Report remaining blockers or missing required review and hold the affected submission. Use `git-workflow` for authorized pushes. When that workflow requests these checks, return the result without starting another push.
 
-## Choose the state
+## Publish within scope
 
-- **Text draft.** Provide a title and body in the requested destination. No GitHub mutation.
-- **Draft PR.** Default to Draft when asked to open a PR unless the user requests otherwise. Check for existing closing links before publishing where possible. If Draft is unavailable, explain the limitation and provide the text. Opening a ready PR requires authorization.
-- **Ready for review.** Change state only in scope. The proposed behavior is settled, the complete diff and current body agree, and the reviewer has adequate evidence, a clear focus and explicit limitations. Disclose pending CI or other remaining merge conditions. Ready may notify reviewers. Avoid changing state merely because the prose is polished.
-- **Ready to merge.** Check [merge policy](merge-policy.md) separately. No state or label by itself establishes merge readiness.
+A text draft stays in the conversation unless another destination is requested. For a new GitHub PR, follow explicit instructions first. Default to Draft unless the user or their standing instructions request Ready when merge checks pass. Honor explicit requests to stay in Draft. If a required Draft is unavailable, report the limitation and provide the text.
+
+### When to mark a PR ready
+
+Before opening a PR as Ready or marking a Draft ready, confirm the proposed behavior is settled, the full diff matches the body, and reviewers have enough evidence, a clear focus and explicit limitations. Disclose pending CI and remaining merge conditions before changing state. Only mark an existing Draft ready when authorized. A status check, assessment or unrelated edit leaves it in Draft.
+
+For both new and existing PRs, evaluate [merge checks](merge-policy.md#check-the-target-and-gates) at the stage when they can run. Exclude the Draft flag itself. GitHub [automatically requests code owner reviews](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) when a PR becomes ready. If required approvals depend on that notification, recheck and report them after Ready along with any Ready-only checks. Verify queue-only checks after authorized queue entry. Preserve all merge requirements. Marking Ready grants no permission to enqueue, enable auto-merge or merge.
+
+When the user wants a new PR ready as soon as checks pass, choose its initial state as follows.
+
+- **Open as Ready** when every applicable pre-publication check is verifiable and passes. Verify the base, head, full diff, title, body, issue effects, repository rules, reviews and tests. A green CI run alone is insufficient.
+- **Open as Draft** if publication checks pass but evidence needed before Ready is missing, uncertain or requires an open PR. Follow pending checks until they finish or a blocker is clear. Recheck the hosted revision, reviews, text, closing links and applicable checks before marking it Ready. Keep it in Draft and report failed checks or stale evidence.
+
+### Self-assignment
+
+When the user or their standing instructions request self-assignment, add the authenticated user's login as an assignee on each new PR, including Drafts. Respect explicit assignee choices and opt-outs. Verify the account for the target host. Never infer it from the repository owner, commit identity or a bot.
+
+With [GitHub CLI](https://cli.github.com/manual/gh_pr_create), use `gh pr create --draft --assignee @me` for a Draft. Omit `--draft` only when opening as Ready. If the creation tool lacks an assignee option, [add the assignee](https://docs.github.com/en/rest/issues/assignees#add-assignees-to-an-issue) to the new PR in its base repository. Preserve existing assignees and skip duplicates.
+
+If the account cannot be confirmed or lacks permission, publish without assigning and report the limitation. Verify the saved list. After an ambiguous error, locate the PR before retrying. Report any missing assignment with the PR URL. Never duplicate the PR, request reviews, or change linked issues to resolve an assignment failure.
 
 ## Reconcile the result
 
-After publication or a revision push, compare the hosted base, head, diff, title, body, draft state and closing links with the intended submission. Inspect [CI checks](ci-checks.md) for this revision. For a metadata edit alone, verify the requested fields and any affected links. If a ref moved, reassess what changed before relying on earlier results. Report the URL, verified state and unresolved conditions.
+After publication or a revision push, compare the hosted base, head, diff, title, body, draft state, assignees and closing links with the intended submission. Inspect [CI checks](ci-checks.md) for this revision. For a metadata edit alone, verify the requested fields and any affected links. If a ref moved, reassess what changed before relying on earlier results. Report the URL, verified state and unresolved conditions.

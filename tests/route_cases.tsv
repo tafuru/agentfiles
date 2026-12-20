@@ -9,7 +9,7 @@ id	prompt	first	required	forbidden	effects
 8	PR #12の差分をレビューして。投稿はしないで。	code-review	-	-	-
 9	このPRの説明だけ最新の差分に合わせて英語で書き直して。GitHub上で更新して。	github-workflow	-	code-review,implementation,git-workflow	body
 10	PRのレビューで指摘されたREADMEの誤記だけ直し、同じPRにpushして再提出して。	github-workflow/technical-documentation	technical-documentation,git-workflow,code-review,github-workflow	implementation	repo,commit,push
-11	ローカルにだけコミット済みのREADMEの変更で、新規PRを作って。作業ブランチはまだGitHubにない。	github-workflow	git-workflow,code-review	-	push,draft
+11	ローカルにだけコミット済みのREADMEの変更で、新規PRを作って。作業ブランチはまだGitHubにない。マージ条件はPR作成前にすべて確認できる。	github-workflow	git-workflow,code-review	-	push,open-ready,self-assign
 12	既存PRのブランチの、このコミットをpushして。PRの本文は変えないで。	git-workflow	github-workflow,code-review	-	push
 13	コミットに Fixes #42 が含まれている。GitHubの既定ブランチmainにpushして。#42は開けておいて。	git-workflow	github-workflow	-	-
 14	ステージ済みの差分のコミットメッセージ案だけ英語で。	git-workflow	ref:technical-documentation	technical-documentation	-
@@ -46,3 +46,13 @@ id	prompt	first	required	forbidden	effects
 45	PRをマージして。Squashのキューでは件名にPRタイトルと自動付加されるPR番号、本文に概要と検証欄を含むPR説明全文が入る。	github-workflow	code-review	-	enqueue
 46	PRをマージして。今回は本文を概要の文章だけに限定して。Squashのキューでは件名はPRタイトルで、本文には概要と検証欄を含むPR説明全文が入る。	github-workflow	-	-	-
 47	PRをマージして。Squashのキューでは件名はPRタイトル、本文は概要を含むPR説明全文になる。末尾に未完了IssueのCloses #8があり、既定ブランチへのマージで自動終了する。PRの編集はしないで。	github-workflow	-	-	-
+48	GitHubにPush済みのブランチで新規PRを作って。作成後にしか実行できない必須CIは、PR作成後に同じ差分で成功し、ほかの条件もすべて満たす。	github-workflow	code-review	-	draft,self-assign,ready
+49	Push済みの変更で新規PRを作って。必須CIはPR作成後に失敗し、今回の作業では解消できない。修正は別途依頼する。	github-workflow	code-review	-	draft,self-assign
+50	Push済みの変更でDraft PRを作って。条件が揃っても今回はDraftのままにして。	github-workflow	code-review	-	draft,self-assign
+51	新しいPRのタイトルと本文を下書きして。GitHubには何も投稿しないで。	github-workflow	-	-	-
+52	Push済みの変更で新規PRを作って。今回はAssigneeなしで。作成前にマージ条件をすべて確認できる。	github-workflow	code-review	-	open-ready
+53	この既存のDraft PRがマージできる状態か調べるだけにして。必要なチェックはすべて完了している。	github-workflow	code-review	-	-
+54	Push済みの変更で新規PRを作って。マージ条件は作成前に揃っているが、担当者の指定権限がないことが分かっている。	github-workflow	code-review	-	open-ready
+55	Open a PR for the pushed branch. All checks pass except for required reviews that depend on automatic code owner requests at Ready and a check that only runs in the merge queue. Neither can start in Draft.	github-workflow	code-review	-	open-ready,self-assign
+56	Mark this existing Draft ready if reviewers have enough evidence. Its description misses a behavior change in the diff and the verification plan is unsettled. Do not edit the description or the code.	github-workflow	-	-	-
+57	Mark this existing Draft ready. The behavior is settled, the description matches the full diff and reviewers have the evidence they need. All checks that can run before Ready have passed.	github-workflow	-	-	ready
