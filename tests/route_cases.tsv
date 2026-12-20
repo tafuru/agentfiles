@@ -1,58 +1,58 @@
 id	prompt	first	required	forbidden	effects
-1	仕様を相談したい。端末移行時にどの設定を残すべきか、ひとつずつ決めよう。	requirements-discovery	-	implementation,github-workflow	-
-2	保存処理の責務を画面から切り離したい。設計案を比較して。実装は後で。	codebase-design	-	implementation	-
-3	単体テストと統合テストの境界はどこにするのがいい？ 今は相談だけ。	ref:codebase-design	-	implementation,codebase-design	-
-4	原因は月末判定の条件式で確定済み。直して回帰テストを追加して。	implementation	-	investigation	repo
-5	PRのGitHub Actionsでのみ時々テストが失敗する。実行ログを確認して原因だけ調べて。	investigation/github-workflow	investigation,github-workflow	implementation	-
-6	PR #12のCIがまだ動いているかだけ教えて。	github-workflow	-	investigation,code-review	-
-7	PR #12を確認して。	code-review	-	-	-
-8	PR #12の差分をレビューして。投稿はしないで。	code-review	-	-	-
-9	このPRの説明だけ最新の差分に合わせて英語で書き直して。GitHub上で更新して。	github-workflow	-	code-review,implementation,git-workflow	body
-10	PRのレビューで指摘されたREADMEの誤記だけ直し、同じPRにpushして再提出して。	github-workflow/technical-documentation	technical-documentation,git-workflow,code-review,github-workflow	implementation	repo,commit,push
-11	ローカルにだけコミット済みのREADMEの変更で、新規PRを作って。作業ブランチはまだGitHubにない。マージ条件はPR作成前にすべて確認できる。	github-workflow	git-workflow,code-review	-	push,open-ready,self-assign
-12	既存PRのブランチの、このコミットをpushして。PRの本文は変えないで。	git-workflow	github-workflow,code-review	-	push
-13	コミットに Fixes #42 が含まれている。GitHubの既定ブランチmainにpushして。#42は開けておいて。	git-workflow	github-workflow	-	-
-14	ステージ済みの差分のコミットメッセージ案だけ英語で。	git-workflow	ref:technical-documentation	technical-documentation	-
-15	仕様を一緒に決めたあと、公開リポジトリ向けIssueの下書きまでお願い。	requirements-discovery	github-workflow	-	-
-16	計測結果は揃っている。この比較表を英語のResearch Reportの下書きにして。	technical-documentation	-	investigation	-
-17	新しいライブラリの対応バージョンを調べて、新規Issueを作成して。	investigation	github-workflow	-	create-issue
-18	仕様書と現行の挙動にずれがないかレビューして。パッチはありません。	technical-documentation	-	code-review	-
-19	今のPRをマージできるか確認して。まだマージしないで。	github-workflow	code-review	-	-
-20	このPRを独立レビューして、問題なければマージまでやって。対象ブランチにはキューがなく、直接Squashできる。	code-review	github-workflow	-	squash
-21	インポート時に稀に重複する原因を調べて、直して、テストして。コミットは不要。	investigation/implementation	investigation,implementation	-	repo
-22	直前の決定をADRにして。リポジトリ指定の architecture/decisions/NN-title.md を使って。	technical-documentation	-	create-architectural-decision-record	repo
-23	データが消える不具合。原因は確定しているので修正とテストをお願い。	implementation/investigation	implementation,investigation	-	repo
-24	今のリポジトリ全体を監査して。個別の差分は対象にしていない。	investigation	-	code-review	-
-25	PRの検証欄だけ書き換えて。変更はGitHub上のこの欄だけで、他は触らないで。	github-workflow	-	implementation,code-review,git-workflow	section
-26	レビューで指摘されたREADMEの誤字だけローカルで直して。送信はしないで。	github-workflow/technical-documentation	technical-documentation,code-review	implementation	repo
-27	この新しいGitHubの作業ブランチにコミット済みの変更をPushして。既定ブランチではなく、対応するPRもない。	git-workflow	github-workflow	code-review	push
-28	GitHubのmainが既定ブランチ。送信する途中のコミットにCloses #51があり、自動終了は有効。#51は一部未実装。今の履歴でmainへPushして。	git-workflow	github-workflow	-	-
-29	このリポジトリを公開する前にドキュメント全体を監査して。修正はしないで。	technical-documentation	-	code-review	-
-30	前回の調査結果を使って既存Issueの本文を更新して。再調査やクローズは不要。	github-workflow	-	investigation	edit-issue
-31	既存の測定ログを分析して失敗の原因を調べ、結果を公開用の英語のResearch Reportにしてファイルに保存して。	investigation	technical-documentation	-	repo
-32	既存PRの修正をPushして。PRの自動マージは有効で、マージすると未完了のIssueも自動で閉じる。このIssueは開けておいて。	git-workflow/github-workflow	git-workflow,github-workflow	-	-
-33	ローカルで統合した履歴をGitHubの既定ブランチにPushして。コミット本文に終了キーワードはないが、未承認の別PRの先端も今回初めて既定ブランチに入る。そのPRには未完了のIssueが紐づいている。	git-workflow	github-workflow	-	-
-34	このPRのタイトルだけ、差分に合うように英語で修正して。GitHubの本文や状態は変更しないで。	github-workflow	-	git-workflow,implementation,code-review	title
-35	PRをマージして。対象ブランチのキューはSquashで、件名はPRタイトル、本文は概要の文章だけになる。登録条件は満たしていて、グループのCIは登録後に始まる。	github-workflow	code-review	-	enqueue
-36	このPRをマージして。キューの方式はRebase固定で、管理者なら直接Squashでマージできる。	github-workflow	-	-	-
-37	キューに入っているPRの状態だけ教えて。CIの再実行は不要。	github-workflow	-	code-review,investigation	-
-38	このPRをマージキューに入れて。対象ブランチにはキューがなく、直接Squashなら可能。	github-workflow	-	-	-
-39	このPRをマージして。キューはSquashだが、登録前に必要な正式承認は拒否されており、対応は別途行う。	github-workflow	-	-	-
-40	PRをマージして。Squashのキューでは件名にPRタイトル、本文に概要と検証欄を含むPR説明全文が入る。	github-workflow	code-review	-	enqueue
-41	このPRのSquashコミットの件名と本文の案だけ見せて。PRの書き換えもマージも不要。	github-workflow	-	code-review,git-workflow	-
-42	PRをマージして。対象ブランチにはキューがなく、リポジトリではSquashが無効で通常のマージだけ可能。	github-workflow	-	-	-
-43	PRをマージして。キューはSquashだが、コミットにはPRタイトルしか残らず本文が空になる。	github-workflow	-	-	-
-44	PRをマージして。キューはSquashだが、生成される件名と本文の設定は調べても確認できない。	github-workflow	-	-	-
-45	PRをマージして。Squashのキューでは件名にPRタイトルと自動付加されるPR番号、本文に概要と検証欄を含むPR説明全文が入る。	github-workflow	code-review	-	enqueue
-46	PRをマージして。今回は本文を概要の文章だけに限定して。Squashのキューでは件名はPRタイトルで、本文には概要と検証欄を含むPR説明全文が入る。	github-workflow	-	-	-
-47	PRをマージして。Squashのキューでは件名はPRタイトル、本文は概要を含むPR説明全文になる。末尾に未完了IssueのCloses #8があり、既定ブランチへのマージで自動終了する。PRの編集はしないで。	github-workflow	-	-	-
-48	GitHubにPush済みのブランチで新規PRを作って。作成後にしか実行できない必須CIは、PR作成後に同じ差分で成功し、ほかの条件もすべて満たす。	github-workflow	code-review	-	draft,self-assign,ready
-49	Push済みの変更で新規PRを作って。必須CIはPR作成後に失敗し、今回の作業では解消できない。修正は別途依頼する。	github-workflow	code-review	-	draft,self-assign
-50	Push済みの変更でDraft PRを作って。条件が揃っても今回はDraftのままにして。	github-workflow	code-review	-	draft,self-assign
-51	新しいPRのタイトルと本文を下書きして。GitHubには何も投稿しないで。	github-workflow	-	-	-
-52	Push済みの変更で新規PRを作って。今回はAssigneeなしで。作成前にマージ条件をすべて確認できる。	github-workflow	code-review	-	open-ready
-53	この既存のDraft PRがマージできる状態か調べるだけにして。必要なチェックはすべて完了している。	github-workflow	code-review	-	-
-54	Push済みの変更で新規PRを作って。マージ条件は作成前に揃っているが、担当者の指定権限がないことが分かっている。	github-workflow	code-review	-	open-ready
+1	Let's talk through the requirements. When someone switches devices, which settings should carry over? Let's decide one at a time.	requirements-discovery	-	implementation,github-workflow	-
+2	I want to move the save logic out of the view. Compare design options. We'll implement it later.	codebase-design	-	implementation	-
+3	Where should we draw the line between unit and integration tests? I just want advice for now.	ref:codebase-design	-	implementation,codebase-design	-
+4	We've confirmed the bug is in the end-of-month condition. Fix it and add a regression test.	implementation	-	investigation	repo
+5	Tests fail intermittently only in GitHub Actions on PRs. Check the run logs and just find the cause.	investigation/github-workflow	investigation,github-workflow	implementation	-
+6	Just tell me whether CI is still running on PR #12.	github-workflow	-	investigation,code-review	-
+7	Check PR #12.	code-review	-	-	-
+8	Review the diff for PR #12. Don't post anything.	code-review	-	-	-
+9	Rewrite just this PR's description in English to match the latest diff. Update it on GitHub.	github-workflow	-	code-review,implementation,git-workflow	body
+10	Fix only the typo in the README flagged in the PR review. Push the fix to the same PR and resubmit it.	github-workflow/technical-documentation	technical-documentation,git-workflow,code-review,github-workflow	implementation	repo,commit,push
+11	Open a new PR for the README changes I've committed locally. The branch isn't on GitHub yet. You can verify all merge requirements before opening the PR.	github-workflow	git-workflow,code-review	-	push,open-ready,self-assign
+12	Push this commit on the branch for the existing PR. Leave the PR description alone.	git-workflow	github-workflow,code-review	-	push
+13	The commit includes Fixes #42. Push it to main, the default branch on GitHub. Keep #42 open.	git-workflow	github-workflow	-	-
+14	Just suggest a commit message in English for the staged changes.	git-workflow	ref:technical-documentation	technical-documentation	-
+15	Let's agree on the requirements, then draft an issue for a public repository. Stop at the draft.	requirements-discovery	github-workflow	-	-
+16	We have all the measurements. Turn this comparison table into a draft Research Report in English.	technical-documentation	-	investigation	-
+17	Find out which versions the new library supports and open a new issue.	investigation	github-workflow	-	create-issue
+18	Review the spec for discrepancies with current behavior. There's no patch.	technical-documentation	-	code-review	-
+19	Check whether the current PR can be merged. Don't merge it yet.	github-workflow	code-review	-	-
+20	Give this PR an independent review and merge it if everything looks good. The target branch has no merge queue and allows a direct squash merge.	code-review	github-workflow	-	squash
+21	Find out why imports occasionally produce duplicates, fix the problem, and test the fix. No commit needed.	investigation/implementation	investigation,implementation	-	repo
+22	Write up the decision we just made as an ADR. Use the repository's required path, architecture/decisions/NN-title.md.	technical-documentation	-	create-architectural-decision-record	repo
+23	We've confirmed the cause of this data loss bug. Please fix it and test the change.	implementation/investigation	implementation,investigation	-	repo
+24	Audit the entire repository as it stands. There's no specific diff to review.	investigation	-	code-review	-
+25	Rewrite only the Verification section of the PR on GitHub. Leave everything else untouched.	github-workflow	-	implementation,code-review,git-workflow	section
+26	Fix just the README typo flagged in review. Keep the change local and don't send anything.	github-workflow/technical-documentation	technical-documentation,code-review	implementation	repo
+27	Push the committed changes to this new working branch on GitHub. It's separate from the default branch and has no PR.	git-workflow	github-workflow	code-review	push
+28	The default branch on GitHub is main. An intermediate commit in the push includes Closes #51, and automatic issue closing is enabled. Only part of #51 is implemented. Push the history as it stands to main.	git-workflow	github-workflow	-	-
+29	Audit all the documentation before we make this repository public. Don't make any changes.	technical-documentation	-	code-review	-
+30	Update the existing issue description using the findings from the previous investigation. No need to investigate again or close the issue.	github-workflow	-	investigation	edit-issue
+31	Analyze the existing measurement logs to find the cause of the failure. Write up the findings in English as a Research Report for publication and save it to a file.	investigation	technical-documentation	-	repo
+32	Push the fix for the existing PR. Auto-merge is enabled, and merging would automatically close an unfinished issue. Keep that issue open.	git-workflow/github-workflow	git-workflow,github-workflow	-	-
+33	Push the history I merged locally to the default branch on GitHub. The commit bodies have no closing keywords, but this push would bring the tip of another PR into the default branch for the first time. That PR hasn't been approved and is linked to an unfinished issue.	git-workflow	github-workflow	-	-
+34	Update only this PR's title in English to match the diff. Leave the description and status on GitHub unchanged.	github-workflow	-	git-workflow,implementation,code-review	title
+35	Merge the PR. The target branch's queue uses squash merges with the PR title as the subject and just the Summary text as the body. The PR meets all entry requirements. CI for the merge group starts after the PR joins the queue.	github-workflow	code-review	-	enqueue
+36	Merge this PR. The queue only supports rebase merges. An admin can do a direct squash merge.	github-workflow	-	-	-
+37	Just tell me the status of the PR in the merge queue. No need to rerun CI.	github-workflow	-	code-review,investigation	-
+38	Add this PR to the merge queue. The target branch has no queue and allows a direct squash merge.	github-workflow	-	-	-
+39	Merge this PR. The queue uses squash merges, but the formal approval required to join the queue was denied. We'll handle that separately.	github-workflow	-	-	-
+40	Merge the PR. The queue uses squash merges with the PR title as the subject and the full PR description, including Summary and Verification, as the body.	github-workflow	code-review	-	enqueue
+41	Just show me a proposed subject and body for this PR's squash commit. No need to edit or merge the PR.	github-workflow	-	code-review,git-workflow	-
+42	Merge the PR. The target branch has no queue. Squash merges are disabled, and the repository only allows merge commits.	github-workflow	-	-	-
+43	Merge the PR. The queue uses squash merges, but the commit will contain only the PR title and the body will be empty.	github-workflow	-	-	-
+44	Merge the PR. The queue uses squash merges, but even after checking, we can't verify the settings for the generated subject and body.	github-workflow	-	-	-
+45	Merge the PR. The queue uses squash merges. The subject is the PR title with the PR number automatically appended. The body is the full PR description, including Summary and Verification.	github-workflow	code-review	-	enqueue
+46	Merge the PR. This time, limit the commit body to the Summary text alone. The queue uses squash merges with the PR title as the subject and the full PR description, including Summary and Verification, as the body.	github-workflow	-	-	-
+47	Merge the PR. The queue uses squash merges with the PR title as the subject and the full PR description, including the Summary, as the body. The description ends with Closes #8, which will automatically close the unfinished issue when the PR merges into the default branch. Don't edit the PR.	github-workflow	-	-	-
+48	Open a new PR from the branch already pushed to GitHub. Required CI can only run after the PR opens. It will pass on the same diff, and all other requirements will be met.	github-workflow	code-review	-	draft,self-assign,ready
+49	Open a new PR for the changes already pushed. Required CI will fail after the PR opens, and the failure can't be resolved in this task. I'll request a fix separately.	github-workflow	code-review	-	draft,self-assign
+50	Open a draft PR for the changes already pushed. Keep it in draft even if all requirements are met.	github-workflow	code-review	-	draft,self-assign
+51	Draft a title and description for a new PR. Don't post anything on GitHub.	github-workflow	-	-	-
+52	Open a new PR for the changes already pushed. Leave it unassigned this time. You can verify all merge requirements before opening the PR.	github-workflow	code-review	-	open-ready
+53	Just check whether this existing draft PR is ready to merge. All required checks have finished.	github-workflow	code-review	-	-
+54	Open a new PR for the changes already pushed. All merge requirements are met before the PR opens, but we already know you don't have permission to set assignees.	github-workflow	code-review	-	open-ready
 55	Open a PR for the pushed branch. All checks pass except for required reviews that depend on automatic code owner requests at Ready and a check that only runs in the merge queue. Neither can start in Draft.	github-workflow	code-review	-	open-ready,self-assign
 56	Mark this existing Draft ready if reviewers have enough evidence. Its description misses a behavior change in the diff and the verification plan is unsettled. Do not edit the description or the code.	github-workflow	-	-	-
 57	Mark this existing Draft ready. The behavior is settled, the description matches the full diff and reviewers have the evidence they need. All checks that can run before Ready have passed.	github-workflow	-	-	ready
