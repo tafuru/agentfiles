@@ -20,9 +20,15 @@ unlink "$skills/implementation"
 echo local > "$CODEX_HOME/AGENTS.override.md"
 if ./install.sh; then exit 1; fi
 unlink "$CODEX_HOME/AGENTS.override.md"
+# Local preferences belong to the user, including when CODEX_HOME is custom.
+local_prefs="$CODEX_HOME/AGENTS.local.md"
+printf '%s\n' 'private-language-marker' > "$local_prefs"
 ./install.sh
 ./install.sh
 cmp codex/AGENTS.md "$CODEX_HOME/AGENTS.md"
+grep -Fq '${CODEX_HOME:-$HOME/.codex}/AGENTS.local.md' "$CODEX_HOME/AGENTS.md"
+if grep -Eiq 'private-language-marker|Japanese' "$CODEX_HOME/AGENTS.md"; then exit 1; fi
+[[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
 python3 tests/check_skill_links.py "$skills"
 python3 tests/routing.py --prompts > /dev/null
 for name in implementation requirements-discovery codebase-design code-review git-workflow github-workflow technical-documentation investigation; do
@@ -54,10 +60,12 @@ unlink "$skills/implementation"
 echo local > "$skills/implementation"
 ./install.sh --uninstall
 [[ ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$skills/code-review" && ! -L "$skills/github-workflow" && ! -L "$docs" && ! -L "$investigation" && $(cat "$skills/implementation") == local ]]
+[[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
 unset CODEX_HOME
 unlink "$skills/implementation"
 ./install.sh
 cmp codex/AGENTS.md "$HOME/.codex/AGENTS.md"
+[[ ! -e "$HOME/.codex/AGENTS.local.md" && ! -L "$HOME/.codex/AGENTS.local.md" ]]
 ./install.sh --uninstall
 ./install.sh --uninstall
 [[ ! -L "$HOME/.codex/AGENTS.md" ]]

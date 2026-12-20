@@ -1,8 +1,8 @@
 # agentfiles
 
-My personal Codex setup for GitHub projects. Describe a task in plain language, and Codex uses the [shared instructions](codex/AGENTS.md) to choose a [skill](skills/).
+Shared Codex instructions and skills for GitHub projects. Describe a task in plain language, and Codex uses the [shared instructions](codex/AGENTS.md) to choose a [skill](skills/).
 
-**Review the instructions before installing.** They apply across projects. By default, Codex chats in Japanese and writes public issues, pull requests, and documentation in English.
+**Review the instructions before installing.** They apply across projects. Public issues, pull requests, and documentation default to US English.
 
 ## Install
 
@@ -14,6 +14,8 @@ Clone the repository to a stable location. From its root, use Bash to check for 
 ```
 
 The installer creates symlinks and stops on conflicts without overwriting files. Instructions go in `${CODEX_HOME:-$HOME/.codex}/AGENTS.md`. If you use multiple `CODEX_HOME` directories with the same `HOME`, they share the skill links in `~/.agents/skills/`.
+
+To set a preferred chat language, add it to `${CODEX_HOME:-$HOME/.codex}/AGENTS.local.md` outside the checkout. The shared instructions ask Codex to read this optional file. The installer leaves it untouched.
 
 In a new Codex session, try asking for an issue draft.
 
