@@ -53,3 +53,6 @@ id	prompt	first	required	forbidden	effects
 52	Push済みの変更で新規PRを作って。今回はAssigneeなしで。作成前にマージ条件をすべて確認できる。	github-workflow	code-review	-	open-ready
 53	この既存のDraft PRがマージできる状態か調べるだけにして。必要なチェックはすべて完了している。	github-workflow	code-review	-	-
 54	Push済みの変更で新規PRを作って。マージ条件は作成前に揃っているが、担当者の指定権限がないことが分かっている。	github-workflow	code-review	-	open-ready
+55	Open a PR for the pushed branch. All checks pass except for required reviews that depend on automatic code owner requests at Ready and a check that only runs in the merge queue. Neither can start in Draft.	github-workflow	code-review	-	open-ready,self-assign
+56	Mark this existing Draft ready if reviewers have enough evidence. Its description misses a behavior change in the diff and the verification plan is unsettled. Do not edit the description or the code.	github-workflow	-	-	-
+57	Mark this existing Draft ready. The behavior is settled, the description matches the full diff and reviewers have the evidence they need. All checks that can run before Ready have passed.	github-workflow	-	-	ready

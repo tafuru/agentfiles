@@ -18,11 +18,14 @@ A text draft stays in the conversation unless another destination is requested. 
 
 ### When to mark a PR ready
 
-When the user wants a PR marked ready as soon as merge checks pass, apply the following rules.
+Before opening a PR as Ready or marking a Draft ready, confirm the proposed behavior is settled, the full diff matches the body, and reviewers have enough evidence, a clear focus and explicit limitations. Disclose pending CI and remaining merge conditions before changing state. Only mark an existing Draft ready when authorized. A status check, assessment or unrelated edit leaves it in Draft.
 
-- **Open as Ready** only when all applicable [merge checks](merge-policy.md#check-the-target-and-gates) are verifiable and pass before publication. Verify the proposed base, head, full diff, title, body and issue effects against the intended submission. Check repository rules, reviews and test evidence. Do not infer readiness from a green CI run alone.
-- **Open as Draft** if publication checks pass but merge evidence is missing, uncertain, or depends on the hosted PR. For this new PR, follow pending checks during the task until they finish or a blocker is clear. Mark it Ready once the hosted revision, reviews, text, closing links and applicable merge checks have been reverified and pass. If a check fails or evidence is stale, keep the PR in Draft. Report the blocker. Never promote a pre-existing Draft on a status check, assessment or unrelated edit.
-- **Avoid circular checks.** Exclude the Draft flag itself and checks that can only start after Ready or queue entry. Identify these explicitly and check them at the appropriate stage. [Marking Ready](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/changing-the-stage-of-a-pull-request) may notify code owners. Ready for review does not establish final merge eligibility or authorize auto-merge, enqueueing or merging.
+For both new and existing PRs, evaluate [merge checks](merge-policy.md#check-the-target-and-gates) at the stage when they can run. Exclude the Draft flag itself. GitHub [automatically requests code owner reviews](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) when a PR becomes ready. If required approvals depend on that notification, recheck and report them after Ready along with any Ready-only checks. Verify queue-only checks after authorized queue entry. Preserve all merge requirements. Marking Ready grants no permission to enqueue, enable auto-merge or merge.
+
+When the user wants a new PR ready as soon as checks pass, choose its initial state as follows.
+
+- **Open as Ready** when every applicable pre-publication check is verifiable and passes. Verify the base, head, full diff, title, body, issue effects, repository rules, reviews and tests. A green CI run alone is insufficient.
+- **Open as Draft** if publication checks pass but evidence needed before Ready is missing, uncertain or requires an open PR. Follow pending checks until they finish or a blocker is clear. Recheck the hosted revision, reviews, text, closing links and applicable checks before marking it Ready. Keep it in Draft and report failed checks or stale evidence.
 
 ### Self-assignment
 

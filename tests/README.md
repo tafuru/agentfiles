@@ -12,7 +12,7 @@ Expect `OK`. The script uses a temporary home directory to test installation, co
 
 ## Check skill selection
 
-Generate the Japanese requests without the answer key.
+Generate the requests without the answer key.
 
 ```sh
 python3 tests/routing.py --prompts
