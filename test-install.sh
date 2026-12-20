@@ -13,7 +13,7 @@ check_reviewers() {
   for role in "${reviewers[@]}"; do
     name="$role-reviewer.toml"
     [[ -L "$1/$name" && $(readlink "$1/$name") == "$(pwd -P)/codex/agents/$name" ]] || exit 1
-    cmp "codex/agents/$name" "$1/$name"
+    [[ -s "$1/$name" ]] || exit 1
   done
 }
 mkdir -p "$skills" "$CODEX_HOME"
@@ -111,4 +111,16 @@ echo local > "$old_link"
 for role in "${reviewers[@]}"; do
   [[ ! -L "$HOME/.codex/agents/$role-reviewer.toml" ]]
 done
+
+# A damaged checkout must still allow removal of links to its agents.
+fixture="$sandbox/checkout"
+mkdir "$fixture"
+cp -R install.sh codex skills "$fixture/"
+"$fixture/install.sh"
+: > "$fixture/codex/agents/test-reviewer.toml"
+if "$fixture/install.sh" --check; then exit 1; fi
+unlink "$fixture/codex/agents/security-reviewer.toml"
+"$fixture/install.sh" --uninstall
+[[ ! -L "$HOME/.codex/agents/test-reviewer.toml" && ! -L "$HOME/.codex/agents/security-reviewer.toml" ]]
+[[ ! -L "$HOME/.codex/AGENTS.md" && ! -L "$skills/code-review" ]]
 echo "OK"

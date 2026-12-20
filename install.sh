@@ -13,8 +13,12 @@ esac
 
 sources=("$root/codex/AGENTS.md")
 targets=("$codex_home/AGENTS.md")
-for path in "$root"/codex/agents/*.toml; do
-  [[ -f "$path" && -s "$path" ]] || { echo "Missing or empty agent  $path" >&2; exit 1; }
+for role in requirements engineering security test performance; do
+  path="$root/codex/agents/$role-reviewer.toml"
+  if [[ "$mode" != --uninstall && ( ! -f "$path" || ! -s "$path" ) ]]; then
+    echo "Missing or empty agent  $path" >&2
+    exit 1
+  fi
   sources+=("$path")
   targets+=("$agent_dir/${path##*/}")
 done
