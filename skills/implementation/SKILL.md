@@ -29,7 +29,9 @@ Keep changes focused. Fix the cause of a defect. Do not relax expectations, supp
 
 - [Coding principles](references/coding-principles.md) for reuse, types, dependencies and performance.
 - [Error handling](references/error-handling.md) for retries, partial effects and recovery.
-- [Security](references/security.md) for external input, permissions, stored data, logging and trust boundaries.
+- [Security](references/security.md) for external input, permissions, credentials, sensitive logs and trust boundaries.
+- [Privacy](references/privacy.md) for changes to data collection, storage, sharing, retention or deletion.
+- [Compatibility and migration](references/compatibility.md) for changes to persisted formats, public contracts or supported versions.
 - [Concurrency](references/concurrency.md) for overlapping operations, cancellation and resource lifetime.
 
 ## Verify and report

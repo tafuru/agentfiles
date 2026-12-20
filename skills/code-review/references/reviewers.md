@@ -16,9 +16,11 @@ Follow callers, state and effects through changed paths. Check edge cases, error
 
 | Role | Add when the change affects | Independent brief |
 | --- | --- | --- |
-| Security | Persistent user data, secrets, access control, external inputs crossing a trust boundary, outbound transfers, sensitive logs or privileged automation | Follow data from entry to storage, disclosure and deletion. Check authorization, validation, least privilege, redaction and safe failure against the intended policy. Use synthetic evidence and avoid exposing private values. |
+| Security | Persistent user data, secrets, access control, external inputs crossing a trust boundary, outbound transfers, sensitive logs or privileged automation | Trace [access and credentials](../../implementation/references/security.md) through success, denial and failure. For [personal data](../../implementation/references/privacy.md), compare intended and actual recipients, retention and deletion. Keep evidence synthetic and redact sensitive values. |
 | Performance | Hot paths, scaling with input size, repeated I/O, memory pressure, expensive rendering, unbounded queues, task fan-out or stated resource budgets | Identify workload and growth, cancellation and cleanup. Compare old and new behavior under equivalent conditions. Separate measured regressions from unmeasured risks and propose a focused measurement. |
-| Test | Persistent user data, migrations, compatibility-sensitive contracts, critical rules, complex state transitions, concurrency, flaky tests, weakened assertions or a material coverage gap | Find a plausible faulty implementation that the current tests would accept. Identify the smallest discriminating test with an initial state, action, observable result and appropriate boundary. Check real integration where substitutes hide the risk. |
+| Test | Persistent user data, migrations, compatibility-sensitive contracts, critical rules, complex state transitions, concurrency, flaky tests, weakened assertions or a material coverage gap | Find a plausible fault the tests would miss. Describe the smallest test that exposes it, including the initial state, action, boundary and result. For [compatibility changes](../../implementation/references/compatibility.md), check supported versions, interrupted writes and recovery. Identify where substitutes hide integration risk. |
+
+Use these references to evaluate evidence within the review scope. Flag missing proof separately from observed defects. Review alone does not authorize editing data, contacting a live service or running a migration.
 
 ### Choosing a team
 

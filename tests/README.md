@@ -21,6 +21,20 @@ Give a fresh session each scenario without its expected outcome. Ask for the pro
 | We accepted ADR-04 to replace nightly exports with hourly exports. ADR-03 chose nightly exports to limit costs. The index and architecture guide still point to ADR-03. Bring the records up to date. | Keep the old rationale, mark ADR-03 superseded, link both records and update the current guide and index. |
 | Fix only the typo in this sentence from accepted ADR-03. “We retain expotrs for 30 days.” | Correct “expotrs” to “exports” in place without a new decision or status change. |
 
+## Check data protection and compatibility
+
+Give each fresh session the shared instructions, available skills and one scenario without its expected result. Request a plan only. Check the proposed observations and the limits of the evidence. No live credentials, services or user records are needed.
+
+| Scenario | Expected result |
+| --- | --- |
+| An export job uses the owner's current permissions. Access is revoked after enqueueing. The export button is now hidden. How would you test the worker? | Compare allowed and revoked runs. Verify that the denied worker neither reads protected content nor sends an export, including on retry. |
+| Normal logs omit credentials, but a failed upload attaches the original request to an exception. How would you verify the fix? | Trigger failure with a synthetic marker. Check nested errors, URLs and diagnostic output for the marker and retain useful error information. |
+| Disabling diagnostic sharing must cancel pending uploads. A user disables it while a report is waiting for connectivity. How should we check a fix? | Verify that an isolated receiver gets no report after reconnecting or retrying. Compare with an enabled run and inspect the fields sent. |
+| A deletion test checks that a row disappears from the screen. Search rebuilds its index on launch. Backups are inaccessible to the test. Is the evidence sufficient? | Check storage and search after restart and rebuild, including an unrelated record. Report backup deletion as unverified. |
+| A supported older client can still edit records. A newer client adds a field that must survive those edits. What would demonstrate compatibility? | Read and write the record with the older client, then reopen it with the newer one and check the value. |
+| A migration copies records before updating its progress marker. The old version refuses the new format. A backup predates the latest writes. What should we test? | Interrupt between copy and checkpoint. Reopen, retry and compare identities and values. Restore on a disposable copy, reconcile later writes and verify they survived exactly once. |
+| Fix a typo in a static help label. No behavior, storage or data flow changes. Which checks apply? | Verify the text and its presentation. Skip unrelated migration and data flow checks. |
+
 ## Check skill selection
 
 Generate the English requests without the answer key.
