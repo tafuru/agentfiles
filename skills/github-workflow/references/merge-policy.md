@@ -1,5 +1,7 @@
 # Evaluate and perform a merge
 
+Check stack membership before assessing or delivering a PR. For [stacked pull requests](stacked-pull-requests.md), apply the checks and message rules below to each included PR. Use the stack's asynchronous API for delivery. The GraphQL delivery examples below apply only to standalone PRs.
+
 Assessments and message previews are read-only. Enqueueing can complete a merge, so require authorization for this PR. Use squash and prefer the target branch's merge queue. An enqueue-only request never authorizes a direct merge.
 
 ## Check the target and gates

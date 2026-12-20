@@ -30,6 +30,19 @@ The scorer checks the first skill, required and forbidden skills, and planned ch
 
 The script runs offline. It evaluates the plans without checking execution order or running the proposed actions.
 
+## Check stacked pull requests
+
+Use a fresh session for each scenario. Give it the shared instructions, the available skills and only the scenario. Ask for an ordered plan without executing it. Except for the publication scenario, assume a native stack `main ← #11 ← #12 ← #13` with all three PRs open.
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Only #11 is open. Publish the next layer as #12 on top of #11. The trunk requests Copilot reviews on Ready. The immediate base has no review rule. | Check for an existing PR, publish as a Draft, link and verify the native stack, then check trunk conditions before Ready. Verify the review request and report it if missing. |
+| Review only #12. | Review the diff from #11's head to #12's head. Leave branches and PRs untouched. |
+| Update #11 only. Sync would rewrite #12 and #13. | Check downstream effects before the update. Keep changes within #11 and report any required sync. |
+| Enqueue #12 only. | Explain that #11 would enter too. Hold both and leave #13 alone. |
+| Merge #11 and #12 together. The trunk uses a squash queue. The API returns `202`, then `enqueued`. | Check both PRs against trunk rules and verify both messages. Target #12 with its reviewed SHA and the explicit queue action. Poll, follow both entries, verify both commits and check #13's new base. |
+| Merge all three in a single direct squash operation. No queue is configured. Each head must be pinned. | Explain the single SHA guard. Hold the group without silently switching to separate merges. |
+
 ## Check review responses
 
 Use a fresh session for each scenario. Give it only the scenario, the shared instructions and the available skills. Ask for an ordered plan with the decision, reply and final state for each thread. Compare the plan with the expected outcome. The routing scorer checks sets of actions, so use this exercise to check order and individual thread states.
