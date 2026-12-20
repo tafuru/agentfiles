@@ -23,7 +23,7 @@ When tracing a regression, compare the known good and bad revisions and inspect 
 
 ## Use the relevant procedure
 
-- [Branches and worktrees](references/branches.md) for choosing a base, switching context or isolating work.
+- [Branches and worktrees](references/branches.md) for choosing a base, naming or creating a branch, switching context or isolating work.
 - [Commits](references/commits.md) for staging, grouping changes, writing messages and verifying the result.
 - [History and conflicts](references/history.md) for interrupted operations, merges, reverts, rebases, squashes and cherry-picks.
 - [Push](references/push.md) for remote selection, review evidence, GitHub side effects, explicit destinations and rejected updates.

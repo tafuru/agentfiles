@@ -8,6 +8,8 @@ Write public documentation, issues, pull requests, and review comments in US Eng
 
 Follow the project's instructions, contribution guide, and accepted decisions. Select skills by intent and read the relevant `SKILL.md` without waiting for an explicit command. Prefer project-specific skills and references, even under different names. Use bundled ADR templates only when compatible with project conventions.
 
+Use `git-workflow` when creating a branch, including for a new worktree. Unless the user or project specifies otherwise, match the intended PR type in `<type>/<short-description>` and omit tool prefixes such as `codex/`.
+
 Keep advice, reviews, and text drafts read-only unless the user requests further action. Carry scope and required checks across handoffs without repeating actions. For a lookup such as a test boundary or writing rule, consult only the relevant reference.
 
 ## Review and delivery
