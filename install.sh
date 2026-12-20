@@ -43,7 +43,20 @@ for i in "${!targets[@]}"; do
     echo "absent  $target"
   fi
 done
-if [[ "$mode" == --uninstall ]]; then exit 0; fi
+# ADRs now belong to technical-documentation. Preserve other installations.
+remove_retired_adr_link() {
+  local name=create-architectural-decision-record
+  local link="$skill_dir/$name"
+  if [[ -L "$link" && ! -e "$link" && $(readlink "$link") == "$root/skills/$name" ]]; then
+    unlink "$link"
+    echo "removed  $link"
+  fi
+}
+
+if [[ "$mode" == --uninstall ]]; then
+  remove_retired_adr_link
+  exit 0
+fi
 if [[ -s "$codex_home/AGENTS.override.md" ]]; then
   echo "AGENTS.override.md takes precedence over AGENTS.md" >&2
   conflict=1
@@ -59,3 +72,4 @@ for i in "${!targets[@]}"; do
     echo "created  $target"
   fi
 done
+remove_retired_adr_link

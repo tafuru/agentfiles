@@ -7,11 +7,15 @@ export HOME="$sandbox/home with spaces"
 export CODEX_HOME="$sandbox/other codex"
 skills="$HOME/.agents/skills"
 mkdir -p "$skills" "$CODEX_HOME"
+old_skill=create-architectural-decision-record
+old_link="$skills/$old_skill"
+old_source="$(pwd -P)/skills/$old_skill"
+ln -s "$old_source" "$old_link"
 ./install.sh --check
-[[ ! -e "$CODEX_HOME/AGENTS.md" ]]
+[[ ! -e "$CODEX_HOME/AGENTS.md" && ! -L "$CODEX_HOME/AGENTS.md" && -L "$old_link" ]] || exit 1
 echo local > "$skills/implementation"
 if ./install.sh; then exit 1; fi
-[[ $(cat "$skills/implementation") == local && ! -L "$CODEX_HOME/AGENTS.md" ]]
+[[ $(cat "$skills/implementation") == local && ! -L "$CODEX_HOME/AGENTS.md" && -L "$old_link" ]] || exit 1
 unlink "$skills/implementation"
 ln -s "$sandbox/missing" "$skills/implementation"
 if ./install.sh; then exit 1; fi
@@ -24,6 +28,7 @@ unlink "$CODEX_HOME/AGENTS.override.md"
 local_prefs="$CODEX_HOME/AGENTS.local.md"
 printf '%s\n' 'private-language-marker' > "$local_prefs"
 ./install.sh
+[[ ! -L "$old_link" && ! -e "$old_link" ]] || exit 1
 ./install.sh
 cmp codex/AGENTS.md "$CODEX_HOME/AGENTS.md"
 grep -Fq '${CODEX_HOME:-$HOME/.codex}/AGENTS.local.md' "$CODEX_HOME/AGENTS.md"
@@ -48,25 +53,34 @@ for file in "$investigation"/references/{investigation-levels,hypothesis-testing
 done
 docs="$skills/technical-documentation"
 for file in "$docs"/references/{documentation-strategy,writing-principles,english-style,terminology}.md \
-            "$docs"/references/{project-documentation,specifications,architecture-and-design}.md \
+            "$docs"/references/{project-documentation,specifications,architecture-and-design,decision-records}.md \
             "$docs"/references/{user-documentation,documentation-review,maintenance,research-reports}.md \
-            "$docs"/assets/{readme,specification,architecture,design,research-report}.md; do
+            "$docs"/assets/{readme,specification,architecture,design,adr,research-report}.md; do
   [[ -s "$file" ]] || { echo "Missing documentation resource  $file" >&2; exit 1; }
 done
-for obsolete in tdd grilling git-commit; do
+for obsolete in tdd grilling git-commit "$old_skill"; do
   [[ ! -e "$skills/$obsolete" && ! -L "$skills/$obsolete" ]] || exit 1
 done
 unlink "$skills/implementation"
 echo local > "$skills/implementation"
+ln -s "$old_source" "$old_link"
 ./install.sh --uninstall
+[[ ! -L "$old_link" && ! -e "$old_link" ]] || exit 1
 [[ ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$skills/code-review" && ! -L "$skills/github-workflow" && ! -L "$docs" && ! -L "$investigation" && $(cat "$skills/implementation") == local ]]
 [[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
 unset CODEX_HOME
 unlink "$skills/implementation"
+ln -s "$sandbox/another checkout/skills/$old_skill" "$old_link"
 ./install.sh
 cmp codex/AGENTS.md "$HOME/.codex/AGENTS.md"
 [[ ! -e "$HOME/.codex/AGENTS.local.md" && ! -L "$HOME/.codex/AGENTS.local.md" ]]
 ./install.sh --uninstall
+[[ -L "$old_link" && $(readlink "$old_link") == "$sandbox/another checkout/skills/$old_skill" ]] || exit 1
+unlink "$old_link"
+echo local > "$old_link"
+./install.sh
+./install.sh --uninstall
+[[ ! -L "$old_link" && $(cat "$old_link") == local ]] || exit 1
 ./install.sh --uninstall
 [[ ! -L "$HOME/.codex/AGENTS.md" ]]
 echo "OK"

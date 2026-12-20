@@ -5,7 +5,7 @@ Evaluate the exact change under review. Start from changed behavior, decisions a
 ## Verify the evidence
 
 1. Match each material outcome and constraint to a repository section and the evidence for it. Check changed paths, examples, defaults, failure cases, compatibility and recovery against the target revision. Resolve conflicting evidence explicitly.
-2. Read the affected pages as if the issue tracker, PR, chat and Git history were absent. Can a new reader reconstruct the contract and important decisions? Check that readers can find the relevant pages from their entry points.
+2. Read the affected pages as if the issue tracker, PR, chat and Git history were absent. Can a new reader reconstruct the contract and important decisions? For an [ADR](decision-records.md), verify the decision status, preserved rationale and any replacement links. Check that readers can find the relevant pages from their entry points.
 3. Inspect related instructions for obsolete statements, inconsistent terms and translations that change meaning. Follow affected links, including anchors, relative paths and renamed targets. Check rendered output where presentation affects use.
 4. Check prerequisites and expected results. Run relevant examples and commands in an appropriate isolated environment when safe and authorized. Use synthetic data. For unavailable, destructive or external steps, use safe evidence and state what remains unverified.
 

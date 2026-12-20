@@ -1,6 +1,6 @@
 ---
 name: technical-documentation
-description: Write, revise, translate or audit repository documentation, including READMEs, specifications, architecture, research reports and user guides. Assess documentation impact and check the documentation gate. For English wording alone, consult the style reference directly.
+description: Write, revise, translate or audit repository documentation, including READMEs, specifications, architecture decision records (ADRs), research reports and user guides. Assess documentation impact and check the documentation gate. For English wording alone, consult the style reference directly.
 ---
 
 # Technical documentation
@@ -19,7 +19,8 @@ Identify the reader, task, version, source of truth and relevant project convent
 | Resolve competing names or translate technical terms | [Terminology](references/terminology.md) |
 | Maintain the README, contribution guide, changelog or security policy | [Project documentation](references/project-documentation.md) |
 | Describe agreed behavior, boundaries and exceptions | [Specifications](references/specifications.md) |
-| Explain system structure, feature design or a decision | [Architecture and design](references/architecture-and-design.md) |
+| Explain system structure or feature design | [Architecture and design](references/architecture-and-design.md) |
+| Draft, record, review or supersede an ADR | [Decision records](references/decision-records.md) |
 | Teach a first task, solve a problem, specify values or explain concepts | [User documentation](references/user-documentation.md) |
 | Preserve dated evidence, limitations and recommendations | [Research reports](references/research-reports.md) |
 | Verify a change or assess merge readiness | [Documentation review](references/documentation-review.md) |
