@@ -25,6 +25,8 @@ In a new Codex session, try asking for an issue draft.
 
 The links point to this checkout, so review changes before pulling. Rerun `./install.sh` to link new skills.
 
+Use `technical-documentation` for architecture decision records (ADRs). Install and uninstall remove the old `create-architectural-decision-record` link only if it is broken and points to this checkout.
+
 Run `./install.sh --uninstall` before moving or deleting the checkout or renaming a skill. It removes only matching links, including the shared skill links.
 
-[Testing guide](tests/README.md) · Third-party licenses for [gh-skill](licenses/cli.txt) and [create-architectural-decision-record](licenses/awesome-copilot.txt)
+[Testing guide](tests/README.md) · [Third-party license for gh-skill](licenses/cli.txt)

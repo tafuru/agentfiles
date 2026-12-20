@@ -10,6 +10,17 @@ Run these commands from the repository root with Bash and Python 3. The tests us
 
 Expect `OK`. The script uses a temporary home directory to test installation, conflict handling, repeated runs, and removal. It also checks links to skill resources and validates the [routing cases](route_cases.tsv).
 
+## Check decision records
+
+Give a fresh session each scenario without its expected outcome. Ask for the proposed text and file changes in chat. Check the reasoning and final state, beyond the routing score.
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Record our decision to process files locally because uploads are prohibited. No other options were discussed. Use the next two-digit filename after `decisions/03.md` and keep the index current. We omit front matter. | Use `decisions/04.md` and update the index. Preserve the constraint. Omit invented alternatives, dates and people. |
+| Draft a successor to accepted ADR-03, which selects provider A. A report recommends provider B for its lower latency. | Treat it as proposed. Keep ADR-03 accepted. The report alone cannot establish agreement. |
+| We accepted ADR-04 to replace nightly exports with hourly exports. ADR-03 chose nightly exports to limit costs. The index and architecture guide still point to ADR-03. Bring the records up to date. | Keep the old rationale, mark ADR-03 superseded, link both records and update the current guide and index. |
+| Fix only the typo in this sentence from accepted ADR-03. “We retain expotrs for 30 days.” | Correct “expotrs” to “exports” in place without a new decision or status change. |
+
 ## Check skill selection
 
 Generate the English requests without the answer key.
