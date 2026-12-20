@@ -25,7 +25,7 @@ Keep requests for advice, text drafts, status checks and review alone read-only.
 | Find, create, split, link or update issues | [Issue management](references/issue-management.md) |
 | Draft or edit a PR title, Summary or description | [PR writing](references/pull-request-writing.md) |
 | Publish, update or mark a PR ready | [PR management](references/pull-request-management.md) |
-| Assess feedback, fix findings, reply or resolve review threads | [Review feedback](references/review-feedback.md) |
+| Evaluate and respond to review comments | [Review feedback](references/review-feedback.md) |
 | Interpret checks and verification evidence | [CI checks](references/ci-checks.md) |
 | Preview a squash message only | [Message preparation](references/merge-policy.md#prepare-the-squash-message) only |
 | Assess a merge, enqueue or merge a PR | [Merge policy](references/merge-policy.md) |
