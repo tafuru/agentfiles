@@ -1,6 +1,6 @@
 ---
 name: github-workflow
-description: Draft, publish and maintain GitHub issues and pull requests, handle review feedback, inspect CI, assess merge readiness, queue or squash authorized PRs and check issue completion. Use for GitHub workflow and writing tasks. Route code analysis to code-review and local Git operations to git-workflow.
+description: Draft, publish and maintain GitHub issues and pull requests, evaluate review comments, reply and resolve threads, inspect CI, assess merge readiness, queue or squash authorized PRs and check issue completion. Use for GitHub workflow and writing tasks. Route code analysis to code-review and local Git operations to git-workflow.
 ---
 
 # GitHub workflow
