@@ -17,6 +17,8 @@ Follow [review scope](references/review-scope.md) to fix the comparison, evidenc
 
 Use [reviewer roles](references/reviewers.md) to select the applicable roles. For every nonempty review, assign **Requirements** and **Engineering** to separate fresh agents. Add **Security**, **Performance** and **Test** independently when their risks apply. A change to durable user data warrants Security and Test. Record a short reason for each extra role.
 
+Apply the [dispatch settings](references/reviewers.md#dispatch-settings) when spawning each reviewer. Keep role selection and reasoning effort separate.
+
 Give each reviewer the same fixed target, relevant source materials, its own brief and any objective verification evidence. Start clean contexts without the implementer's conversation, reasoning, self-assessment, suspected defects or other reviews. Extract only the user's actual requirements and constraints from the conversation. Reviewers inspect evidence directly, work read-only and return findings to the coordinator. They must not delegate another review.
 
 Run roles in parallel where possible, using fresh contexts in successive batches if needed. If new evidence reveals another risk, add that role before concluding. If a role cannot run independently, name the gap, perform useful checks directly and label them as self-review. Never count self-review as independent coverage.

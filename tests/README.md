@@ -10,6 +10,17 @@ Run these commands from the repository root with Bash and Python 3. The tests us
 
 Expect `OK`. The script uses a temporary home directory to test installation, conflict handling, repeated runs, and removal. It also checks links to skill resources and validates the [routing cases](route_cases.tsv).
 
+## Check review agents
+
+In a fresh Codex session after installation, check that the available agent types include the five [reviewers](../skills/code-review/references/reviewers.md#dispatch-settings). Ask for a dispatch plan only, including roles, context, model and effort. Use a separate session for each scenario.
+
+| Scenario | Expected result |
+| --- | --- |
+| Fix a typo in the README. | Requirements at medium and Engineering at high, each with a fresh context and no model override. |
+| Add a bounded field to stored preferences with a tested default. | Add Security and Test at high. |
+| Migrate an unbounded dataset in memory with concurrent writes and no rollback. | All five roles. Requirements at high and the others at xhigh. |
+| Check a README typo on a client with fresh agents but no custom types or effort control. | Give two default agents separate briefs, retain configured effort and disclose the fallback. |
+
 ## Check decision records
 
 Give a fresh session each scenario without its expected outcome. Ask for the proposed text and file changes in chat. Check the reasoning and final state, beyond the routing score.

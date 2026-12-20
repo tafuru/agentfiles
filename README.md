@@ -13,7 +13,9 @@ Clone the repository to a stable location. From its root, use Bash to check for 
 ./install.sh
 ```
 
-The installer creates symlinks and stops on conflicts without overwriting files. Instructions go in `${CODEX_HOME:-$HOME/.codex}/AGENTS.md`. If you use multiple `CODEX_HOME` directories with the same `HOME`, they share the skill links in `~/.agents/skills/`.
+The installer stops on conflicts without overwriting files. It creates symlinks for `AGENTS.md` and each [review agent](codex/agents/) (`agents/*.toml`) relative to `${CODEX_HOME:-$HOME/.codex}`. Skills in `~/.agents/skills/` are shared across Codex homes.
+
+The [review skill](skills/code-review/references/reviewers.md) selects roles and reasoning effort for each change. Reviewers are instructed to work read-only and inherit the parent session's permissions.
 
 To set a preferred chat language, add it to `${CODEX_HOME:-$HOME/.codex}/AGENTS.local.md` outside the checkout. The shared instructions ask Codex to read this optional file. The installer leaves it untouched.
 
@@ -23,10 +25,10 @@ In a new Codex session, try asking for an issue draft.
 
 ## Update or uninstall
 
-The links point to this checkout, so review changes before pulling. Rerun `./install.sh` to link new skills.
+The links point to this checkout, so review changes before pulling. Rerun `./install.sh` to link new skills or agents.
 
 Use `technical-documentation` for architecture decision records (ADRs). Install and uninstall remove the old `create-architectural-decision-record` link only if it is broken and points to this checkout.
 
-Run `./install.sh --uninstall` before moving or deleting the checkout or renaming a skill. It removes only matching links, including the shared skill links.
+Run `./install.sh --uninstall` before moving or deleting the checkout or renaming a skill or agent. It removes only matching links, including the shared skill links.
 
 [Testing guide](tests/README.md) · [Third-party license for gh-skill](licenses/cli.txt)

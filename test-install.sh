@@ -6,6 +6,16 @@ trap 'rm -rf "$sandbox"' EXIT
 export HOME="$sandbox/home with spaces"
 export CODEX_HOME="$sandbox/other codex"
 skills="$HOME/.agents/skills"
+agents="$CODEX_HOME/agents"
+reviewers=(requirements engineering security test performance)
+check_reviewers() {
+  local role name
+  for role in "${reviewers[@]}"; do
+    name="$role-reviewer.toml"
+    [[ -L "$1/$name" && $(readlink "$1/$name") == "$(pwd -P)/codex/agents/$name" ]] || exit 1
+    [[ -s "$1/$name" ]] || exit 1
+  done
+}
 mkdir -p "$skills" "$CODEX_HOME"
 old_skill=create-architectural-decision-record
 old_link="$skills/$old_skill"
@@ -13,6 +23,16 @@ old_source="$(pwd -P)/skills/$old_skill"
 ln -s "$old_source" "$old_link"
 ./install.sh --check
 [[ ! -e "$CODEX_HOME/AGENTS.md" && ! -L "$CODEX_HOME/AGENTS.md" && -L "$old_link" ]] || exit 1
+[[ ! -e "$agents" && ! -L "$agents" ]]
+echo local > "$agents"
+if ./install.sh; then exit 1; fi
+[[ $(cat "$agents") == local && ! -L "$CODEX_HOME/AGENTS.md" ]]
+unlink "$agents"
+mkdir "$agents"
+echo local > "$agents/test-reviewer.toml"
+if ./install.sh --check || ./install.sh; then exit 1; fi
+[[ $(cat "$agents/test-reviewer.toml") == local && ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$agents/engineering-reviewer.toml" ]]
+unlink "$agents/test-reviewer.toml"
 echo local > "$skills/implementation"
 if ./install.sh; then exit 1; fi
 [[ $(cat "$skills/implementation") == local && ! -L "$CODEX_HOME/AGENTS.md" && -L "$old_link" ]] || exit 1
@@ -31,6 +51,7 @@ printf '%s\n' 'private-language-marker' > "$local_prefs"
 [[ ! -L "$old_link" && ! -e "$old_link" ]] || exit 1
 ./install.sh
 cmp codex/AGENTS.md "$CODEX_HOME/AGENTS.md"
+check_reviewers "$agents"
 grep -Fq '${CODEX_HOME:-$HOME/.codex}/AGENTS.local.md' "$CODEX_HOME/AGENTS.md"
 if grep -Eiq 'private-language-marker|Japanese' "$CODEX_HOME/AGENTS.md"; then exit 1; fi
 [[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
@@ -64,7 +85,10 @@ done
 unlink "$skills/implementation"
 echo local > "$skills/implementation"
 ln -s "$old_source" "$old_link"
+unlink "$agents/test-reviewer.toml"
+ln -s "$sandbox/other.toml" "$agents/test-reviewer.toml"
 ./install.sh --uninstall
+[[ $(readlink "$agents/test-reviewer.toml") == "$sandbox/other.toml" && ! -L "$agents/engineering-reviewer.toml" ]]
 [[ ! -L "$old_link" && ! -e "$old_link" ]] || exit 1
 [[ ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$skills/code-review" && ! -L "$skills/github-workflow" && ! -L "$docs" && ! -L "$investigation" && $(cat "$skills/implementation") == local ]]
 [[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
@@ -73,6 +97,7 @@ unlink "$skills/implementation"
 ln -s "$sandbox/another checkout/skills/$old_skill" "$old_link"
 ./install.sh
 cmp codex/AGENTS.md "$HOME/.codex/AGENTS.md"
+check_reviewers "$HOME/.codex/agents"
 [[ ! -e "$HOME/.codex/AGENTS.local.md" && ! -L "$HOME/.codex/AGENTS.local.md" ]]
 ./install.sh --uninstall
 [[ -L "$old_link" && $(readlink "$old_link") == "$sandbox/another checkout/skills/$old_skill" ]] || exit 1
@@ -83,4 +108,19 @@ echo local > "$old_link"
 [[ ! -L "$old_link" && $(cat "$old_link") == local ]] || exit 1
 ./install.sh --uninstall
 [[ ! -L "$HOME/.codex/AGENTS.md" ]]
+for role in "${reviewers[@]}"; do
+  [[ ! -L "$HOME/.codex/agents/$role-reviewer.toml" ]]
+done
+
+# A damaged checkout must still allow removal of links to its agents.
+fixture="$sandbox/checkout"
+mkdir "$fixture"
+cp -R install.sh codex skills "$fixture/"
+"$fixture/install.sh"
+: > "$fixture/codex/agents/test-reviewer.toml"
+if "$fixture/install.sh" --check; then exit 1; fi
+unlink "$fixture/codex/agents/security-reviewer.toml"
+"$fixture/install.sh" --uninstall
+[[ ! -L "$HOME/.codex/agents/test-reviewer.toml" && ! -L "$HOME/.codex/agents/security-reviewer.toml" ]]
+[[ ! -L "$HOME/.codex/AGENTS.md" && ! -L "$skills/code-review" ]]
 echo "OK"

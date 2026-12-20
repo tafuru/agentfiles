@@ -3,6 +3,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")" && pwd -P)
 codex_home=${CODEX_HOME:-"$HOME/.codex"}
+agent_dir="$codex_home/agents"
 skill_dir="$HOME/.agents/skills"
 mode=${1:---install}
 case "$mode" in
@@ -12,6 +13,15 @@ esac
 
 sources=("$root/codex/AGENTS.md")
 targets=("$codex_home/AGENTS.md")
+for role in requirements engineering security test performance; do
+  path="$root/codex/agents/$role-reviewer.toml"
+  if [[ "$mode" != --uninstall && ( ! -f "$path" || ! -s "$path" ) ]]; then
+    echo "Missing or empty agent  $path" >&2
+    exit 1
+  fi
+  sources+=("$path")
+  targets+=("$agent_dir/${path##*/}")
+done
 for path in "$root"/skills/*/SKILL.md; do
   [[ -f "$path" ]] || { echo "No skills found" >&2; exit 1; }
   folder=${path%/SKILL.md}
@@ -22,7 +32,7 @@ done
 # Check all destinations before creating any links.
 conflict=0
 if [[ "$mode" != --uninstall ]]; then
-  for directory in "$codex_home" "$HOME/.agents" "$skill_dir"; do
+  for directory in "$codex_home" "$agent_dir" "$HOME/.agents" "$skill_dir"; do
     if [[ ( -L "$directory" || -e "$directory" ) && ! -d "$directory" ]]; then
       echo "Not a directory  $directory" >&2
       exit 1
@@ -63,7 +73,7 @@ if [[ -s "$codex_home/AGENTS.override.md" ]]; then
 fi
 if (( conflict )); then exit 1; fi
 if [[ "$mode" == --check ]]; then exit 0; fi
-mkdir -p "$codex_home" "$skill_dir"
+mkdir -p "$agent_dir" "$skill_dir"
 for i in "${!targets[@]}"; do
   target=${targets[i]}
   [[ -e "${sources[i]}" ]] || exit 1
