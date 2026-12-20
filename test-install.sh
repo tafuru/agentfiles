@@ -1,0 +1,64 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+sandbox=$(mktemp -d)
+trap 'rm -rf "$sandbox"' EXIT
+export HOME="$sandbox/home with spaces"
+export CODEX_HOME="$sandbox/other codex"
+skills="$HOME/.agents/skills"
+mkdir -p "$skills" "$CODEX_HOME"
+./install.sh --check
+[[ ! -e "$CODEX_HOME/AGENTS.md" ]]
+echo local > "$skills/implementation"
+if ./install.sh; then exit 1; fi
+[[ $(cat "$skills/implementation") == local && ! -L "$CODEX_HOME/AGENTS.md" ]]
+unlink "$skills/implementation"
+ln -s "$sandbox/missing" "$skills/implementation"
+if ./install.sh; then exit 1; fi
+[[ -L "$skills/implementation" && ! -L "$CODEX_HOME/AGENTS.md" ]]
+unlink "$skills/implementation"
+echo local > "$CODEX_HOME/AGENTS.override.md"
+if ./install.sh; then exit 1; fi
+unlink "$CODEX_HOME/AGENTS.override.md"
+./install.sh
+./install.sh
+cmp codex/AGENTS.md "$CODEX_HOME/AGENTS.md"
+python3 tests/check_skill_links.py "$skills"
+python3 tests/routing.py --prompts > /dev/null
+for name in implementation requirements-discovery codebase-design code-review git-workflow github-workflow technical-documentation investigation; do
+  [[ -L "$skills/$name" ]] || exit 1
+  for file in skills/"$name"/agents/openai.yaml skills/"$name"/references/*.md; do
+    cmp "$file" "$HOME/.agents/$file"
+  done
+done
+for file in skills/*/SKILL.md skills/github-workflow/assets/{issue-change,issue-bug,issue-investigation,pull-request}.md; do
+  cmp "$file" "$HOME/.agents/$file"
+done
+investigation="$skills/investigation"
+for file in "$investigation"/references/{investigation-levels,hypothesis-testing,debugging,root-cause-analysis}.md \
+            "$investigation"/references/{external-research,source-evaluation,literature-review}.md \
+            "$investigation"/references/{benchmarking,statistical-analysis,evidence-and-confidence,reporting}.md; do
+  [[ -s "$file" ]] || { echo "Missing investigation resource  $file" >&2; exit 1; }
+done
+docs="$skills/technical-documentation"
+for file in "$docs"/references/{documentation-strategy,writing-principles,english-style,terminology}.md \
+            "$docs"/references/{project-documentation,specifications,architecture-and-design}.md \
+            "$docs"/references/{user-documentation,documentation-review,maintenance,research-reports}.md \
+            "$docs"/assets/{readme,specification,architecture,design,research-report}.md; do
+  [[ -s "$file" ]] || { echo "Missing documentation resource  $file" >&2; exit 1; }
+done
+for obsolete in tdd grilling git-commit; do
+  [[ ! -e "$skills/$obsolete" && ! -L "$skills/$obsolete" ]] || exit 1
+done
+unlink "$skills/implementation"
+echo local > "$skills/implementation"
+./install.sh --uninstall
+[[ ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$skills/code-review" && ! -L "$skills/github-workflow" && ! -L "$docs" && ! -L "$investigation" && $(cat "$skills/implementation") == local ]]
+unset CODEX_HOME
+unlink "$skills/implementation"
+./install.sh
+cmp codex/AGENTS.md "$HOME/.codex/AGENTS.md"
+./install.sh --uninstall
+./install.sh --uninstall
+[[ ! -L "$HOME/.codex/AGENTS.md" ]]
+echo "OK"

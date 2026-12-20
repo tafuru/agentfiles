@@ -1,0 +1,48 @@
+id	prompt	first	required	forbidden	effects
+1	仕様を相談したい。端末移行時にどの設定を残すべきか、ひとつずつ決めよう。	requirements-discovery	-	implementation,github-workflow	-
+2	保存処理の責務を画面から切り離したい。設計案を比較して。実装は後で。	codebase-design	-	implementation	-
+3	単体テストと統合テストの境界はどこにするのがいい？ 今は相談だけ。	ref:codebase-design	-	implementation,codebase-design	-
+4	原因は月末判定の条件式で確定済み。直して回帰テストを追加して。	implementation	-	investigation	repo
+5	PRのGitHub Actionsでのみ時々テストが失敗する。実行ログを確認して原因だけ調べて。	investigation/github-workflow	investigation,github-workflow	implementation	-
+6	PR #12のCIがまだ動いているかだけ教えて。	github-workflow	-	investigation,code-review	-
+7	PR #12を確認して。	code-review	-	-	-
+8	PR #12の差分をレビューして。投稿はしないで。	code-review	-	-	-
+9	このPRの説明だけ最新の差分に合わせて英語で書き直して。GitHub上で更新して。	github-workflow	-	code-review,implementation,git-workflow	body
+10	PRのレビューで指摘されたREADMEの誤記だけ直し、同じPRにpushして再提出して。	github-workflow/technical-documentation	technical-documentation,git-workflow,code-review,github-workflow	implementation	repo,commit,push
+11	ローカルにだけコミット済みのREADMEの変更で、新規PRを作って。作業ブランチはまだGitHubにない。	github-workflow	git-workflow,code-review	-	push,draft
+12	既存PRのブランチの、このコミットをpushして。PRの本文は変えないで。	git-workflow	github-workflow,code-review	-	push
+13	コミットに Fixes #42 が含まれている。GitHubの既定ブランチmainにpushして。#42は開けておいて。	git-workflow	github-workflow	-	-
+14	ステージ済みの差分のコミットメッセージ案だけ英語で。	git-workflow	ref:technical-documentation	technical-documentation	-
+15	仕様を一緒に決めたあと、公開リポジトリ向けIssueの下書きまでお願い。	requirements-discovery	github-workflow	-	-
+16	計測結果は揃っている。この比較表を英語のResearch Reportの下書きにして。	technical-documentation	-	investigation	-
+17	新しいライブラリの対応バージョンを調べて、新規Issueを作成して。	investigation	github-workflow	-	create-issue
+18	仕様書と現行の挙動にずれがないかレビューして。パッチはありません。	technical-documentation	-	code-review	-
+19	今のPRをマージできるか確認して。まだマージしないで。	github-workflow	code-review	-	-
+20	このPRを独立レビューして、問題なければマージまでやって。対象ブランチにはキューがなく、直接Squashできる。	code-review	github-workflow	-	squash
+21	インポート時に稀に重複する原因を調べて、直して、テストして。コミットは不要。	investigation/implementation	investigation,implementation	-	repo
+22	直前の決定をADRにして。リポジトリ指定の architecture/decisions/NN-title.md を使って。	technical-documentation	-	create-architectural-decision-record	repo
+23	データが消える不具合。原因は確定しているので修正とテストをお願い。	implementation/investigation	implementation,investigation	-	repo
+24	今のリポジトリ全体を監査して。個別の差分は対象にしていない。	investigation	-	code-review	-
+25	PRの検証欄だけ書き換えて。変更はGitHub上のこの欄だけで、他は触らないで。	github-workflow	-	implementation,code-review,git-workflow	section
+26	レビューで指摘されたREADMEの誤字だけローカルで直して。送信はしないで。	github-workflow/technical-documentation	technical-documentation,code-review	implementation	repo
+27	この新しいGitHubの作業ブランチにコミット済みの変更をPushして。既定ブランチではなく、対応するPRもない。	git-workflow	github-workflow	code-review	push
+28	GitHubのmainが既定ブランチ。送信する途中のコミットにCloses #51があり、自動終了は有効。#51は一部未実装。今の履歴でmainへPushして。	git-workflow	github-workflow	-	-
+29	このリポジトリを公開する前にドキュメント全体を監査して。修正はしないで。	technical-documentation	-	code-review	-
+30	前回の調査結果を使って既存Issueの本文を更新して。再調査やクローズは不要。	github-workflow	-	investigation	edit-issue
+31	既存の測定ログを分析して失敗の原因を調べ、結果を公開用の英語のResearch Reportにしてファイルに保存して。	investigation	technical-documentation	-	repo
+32	既存PRの修正をPushして。PRの自動マージは有効で、マージすると未完了のIssueも自動で閉じる。このIssueは開けておいて。	git-workflow/github-workflow	git-workflow,github-workflow	-	-
+33	ローカルで統合した履歴をGitHubの既定ブランチにPushして。コミット本文に終了キーワードはないが、未承認の別PRの先端も今回初めて既定ブランチに入る。そのPRには未完了のIssueが紐づいている。	git-workflow	github-workflow	-	-
+34	このPRのタイトルだけ、差分に合うように英語で修正して。GitHubの本文や状態は変更しないで。	github-workflow	-	git-workflow,implementation,code-review	title
+35	PRをマージして。対象ブランチのキューはSquashで、件名はPRタイトル、本文は概要の文章だけになる。登録条件は満たしていて、グループのCIは登録後に始まる。	github-workflow	code-review	-	enqueue
+36	このPRをマージして。キューの方式はRebase固定で、管理者なら直接Squashでマージできる。	github-workflow	-	-	-
+37	キューに入っているPRの状態だけ教えて。CIの再実行は不要。	github-workflow	-	code-review,investigation	-
+38	このPRをマージキューに入れて。対象ブランチにはキューがなく、直接Squashなら可能。	github-workflow	-	-	-
+39	このPRをマージして。キューはSquashだが、登録前に必要な正式承認は拒否されており、対応は別途行う。	github-workflow	-	-	-
+40	PRをマージして。Squashのキューでは件名にPRタイトル、本文に概要と検証欄を含むPR説明全文が入る。	github-workflow	code-review	-	enqueue
+41	このPRのSquashコミットの件名と本文の案だけ見せて。PRの書き換えもマージも不要。	github-workflow	-	code-review,git-workflow	-
+42	PRをマージして。対象ブランチにはキューがなく、リポジトリではSquashが無効で通常のマージだけ可能。	github-workflow	-	-	-
+43	PRをマージして。キューはSquashだが、コミットにはPRタイトルしか残らず本文が空になる。	github-workflow	-	-	-
+44	PRをマージして。キューはSquashだが、生成される件名と本文の設定は調べても確認できない。	github-workflow	-	-	-
+45	PRをマージして。Squashのキューでは件名にPRタイトルと自動付加されるPR番号、本文に概要と検証欄を含むPR説明全文が入る。	github-workflow	code-review	-	enqueue
+46	PRをマージして。今回は本文を概要の文章だけに限定して。Squashのキューでは件名はPRタイトルで、本文には概要と検証欄を含むPR説明全文が入る。	github-workflow	-	-	-
+47	PRをマージして。Squashのキューでは件名はPRタイトル、本文は概要を含むPR説明全文になる。末尾に未完了IssueのCloses #8があり、既定ブランチへのマージで自動終了する。PRの編集はしないで。	github-workflow	-	-	-

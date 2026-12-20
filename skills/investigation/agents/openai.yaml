@@ -1,0 +1,3 @@
+interface:
+  display_name: "Investigation"
+  short_description: "Investigate failures, evaluate evidence and compare options"

@@ -1,0 +1,41 @@
+# Evaluate and perform a merge
+
+Assessments and message previews are read-only. Enqueueing can complete a merge, so require authorization for this PR. Use squash and prefer the target branch's merge queue. An enqueue-only request never authorizes a direct merge.
+
+## Check the target and gates
+
+Apply these checks to merge assessments and delivery. For a message preview alone, skip to [message preparation](#prepare-the-squash-message).
+
+1. Re-read the PR on the intended repository. Verify open state, base, head, draft state, mergeability and the latest effective diff. Check that the description still matches all changes. If Draft, handle [readiness](pull-request-management.md) only within the request.
+2. Match the reviewed revision to the current head, base context, requirements and test evidence. Inspect changes since review. Obtain fresh checks and independent review for affected work. Never carry approval forward solely because a PR number stayed the same.
+3. Check [CI](ci-checks.md), required approvals, review threads, repository protections, queue rules and the chosen merge method. Respect formal approval requirements even for solo projects. Hold for blocking findings, missing checks required at this stage or essential unverified behavior. Separate pre-entry checks from checks that run only after enqueueing.
+4. Confirm an independent Requirements review passed the [documentation gate](../../technical-documentation/references/documentation-review.md) for this revision, even if no documents changed. A justified no-update verdict counts as a pass. If the verdict is absent or stale, obtain the required review through `code-review`. Hold merge for missing evidence, a blocked gate or materially unverified coverage. A green CI result or an issue link alone cannot satisfy this check.
+5. Verify the acceptance criteria for this PR's agreed scope. A deliverable can be complete while a broader issue remains open. Check [what would close](issue-completion.md) before acting. Hold the merge if it would close any unfinished issue or any issue outside the authorized closure scope. Correct the linkage only within scope, then recheck all closing targets before proceeding.
+
+## Prepare the squash message
+
+Compare the current [PR title and Summary](pull-request-writing.md) with the full diff. Use the Conventional Commits title as the subject. Respect required attribution and trailers.
+
+- **Queued squash.** Accept the PR title with or without GitHub's PR number suffix. The body may contain the Summary alone or the full PR description including the Summary. Check the entire generated message for unintended disclosures and closing links. Keep the queue preference even if a direct merge could produce a shorter body.
+- **Direct squash.** After one blank line, use the Summary prose alone as the body. Preserve its paragraphs. Exclude headings, template comments, verification, review notes, issue lists and commit history.
+
+For an existing PR, use an unambiguous equivalent overview if the template differs. If the title or overview is missing, stale or incompatible, propose corrected text. Edit only within scope and recheck before proceeding. A merge request alone does not authorize rewriting the PR.
+
+For a preview only, use the applicable format. If the delivery path is unknown, show the concise version and explain the possible queue format. Flag assumptions and stop. Do not run independent review, evaluate delivery gates, publish edits or schedule a merge.
+
+## Choose one delivery path
+
+Inspect effective queue rules for the exact base branch and the repository's squash settings. Hold on unknown rules, disabled squash, an incompatible method or an unsafe message. Never bypass protections, change configuration, jump the queue or delete branches as a side effect.
+
+- **Queue available.** Verify the [queue method](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) is squash. The server controls the message. [Enqueue inputs](https://docs.github.com/en/graphql/reference/pulls#enqueuepullrequestinput) cannot override it. Check the expected [squash defaults](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests). Confirm the result meets the queued format above and any stricter instructions for this PR. Hold if the format is unknown, the title or Summary would be lost, or the request cannot be satisfied.
+- **No queue configured.** When direct merging is allowed, use a conditional squash with the exact reviewed head, PR title and Summary. For example, pass `mergeMethod: SQUASH`, `expectedHeadOid`, `commitHeadline` and `commitBody` as explicit [mergePullRequest inputs](https://docs.github.com/en/graphql/reference/pulls#mergepullrequestinput). Never switch to direct merge because a queue is slow, blocked or inaccessible.
+
+Immediately before either action, recheck the base, reviewed head, PR text, closing effects and current queue or auto-merge state. A head guard covers only the head. Reassess changes before proceeding. If already queued or scheduled, verify its path and monitor within scope. Do not resubmit or silently replace it.
+
+For the queue, use [enqueuePullRequest](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request-with-a-merge-queue) with `expectedHeadOid` set to the reviewed SHA. Wait for entry requirements. A generic `gh pr merge` can enable auto-merge if checks are pending. Do not schedule auto-merge without separate authorization.
+
+## Verify the outcome
+
+After a timeout or rejection, inspect remote state before retrying. Distinguish queued, auto-merge scheduled, removed, rejected and merged. For an enqueue-only request, verify entry and report the observed state. For a merge request, follow queue checks until completion or a concrete blocker. Never report entry as completion.
+
+Verify the merged PR, destination and resulting squash commit, including its subject and body. Report discrepancies or inaccessible evidence without rewriting history. Reconcile linked issues and parents against their own criteria.
