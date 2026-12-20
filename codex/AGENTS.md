@@ -1,6 +1,8 @@
-# Personal Codex defaults
+# Shared Codex defaults
 
-Respond in Japanese, including progress updates, unless the user requests another language. Write public documentation, issues, pull requests, and review comments in US English unless the user or project specifies otherwise.
+Before starting a task, read `${CODEX_HOME:-$HOME/.codex}/AGENTS.local.md` if it exists. Apply its personal preferences to conversation and progress updates. An explicit language request takes precedence. Otherwise, use the user's language when no preference is set.
+
+Write public documentation, issues, pull requests, and review comments in US English unless the user or project specifies otherwise. Keep this choice independent of the conversation language.
 
 ## Working across projects
 
