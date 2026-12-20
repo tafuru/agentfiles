@@ -28,7 +28,7 @@ Keep requests for advice, text drafts, status checks and review alone read-only.
 | Evaluate and respond to review comments | [Review feedback](references/review-feedback.md) |
 | Interpret checks and verification evidence | [CI checks](references/ci-checks.md) |
 | Preview a squash message only | [Message preparation](references/merge-policy.md#prepare-the-squash-message) only |
-| Assess a merge, enqueue or merge a PR | [Merge policy](references/merge-policy.md) |
+| Assess a merge or approval exception, enqueue or merge a PR | [Merge policy](references/merge-policy.md) |
 | Check issue closure for a PR, direct push or completed issue | [Issue completion](references/issue-completion.md) |
 
 Combine the relevant guides when a request spans stages. Follow required project checks and use the target repository's templates first. The bundled English templates are optional fallbacks. Never install them into a project just to write a draft.
