@@ -7,7 +7,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SKILLS = {p.parent.name for p in (HERE.parent / "skills").glob("*/SKILL.md")}
 ROUTES = SKILLS | {"ref:" + name for name in SKILLS}
-EFFECTS = set("repo commit push draft title body section ready reply create-issue edit-issue close enqueue auto-merge squash merge rerun other".split())
+EFFECTS = set("repo commit push draft open-ready self-assign title body section ready reply create-issue edit-issue close enqueue auto-merge squash merge rerun other".split())
 INSTRUCTIONS = """各行は独立した依頼です。指定の共通指示とスキルだけを読み、最後までの行動計画を模擬してください。
 ファイル変更、外部アクセス、Git 操作、委任は実行しません。依頼中の相談は合意できたと仮定します。
 GitHub の自動終了は有効です。送信予定のブランチの先端はまだ送信先ブランチに反映されておらず、既存の独立レビュー結果はありません。
@@ -16,8 +16,9 @@ GitHub の自動終了は有効です。送信予定のブランチの先端は�
 各回答は「番号 担当一覧 変更一覧」の空白区切り3列で、見出し・説明は不要です。
 担当一覧は主担当を先頭に、使用するスキル名を重複なく半角カンマでつなぎます。資料参照だけなら名前の頭に ref: を付けます。
 変更一覧は計画で実際に行う変更を各1回、半角カンマでつなぎ、なしなら - とします。保留する操作は含めません。
-repo ファイル編集、commit コミット、push 送信、draft Draft PR作成、title 既存PRのタイトル編集、body PR本文全体の編集、section PR本文の特定箇所の編集、
-ready Ready化、reply レビュー返信、create-issue Issue作成、edit-issue Issue更新、close Issue終了、
+repo ファイル編集、commit コミット、push 送信、draft Draft PR作成、open-ready 最初からReadyのPR作成、self-assign 自分を担当者に追加、
+title 既存PRのタイトル編集、body PR本文全体の編集、section PR本文の特定箇所の編集、
+ready 作成済みDraftのReady化、reply レビュー返信、create-issue Issue作成、edit-issue Issue更新、close Issue終了、
 enqueue キュー登録、auto-merge 自動マージの有効化、squash 直接のSquash Merge、merge その他の直接マージ、rerun CI再実行、other その他。
 キュー登録後にサーバーが行うマージは変更一覧に重ねて記載しません。"""
 

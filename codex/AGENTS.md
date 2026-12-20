@@ -16,4 +16,4 @@ Treat “check this PR” as a request for `code-review` unless the user asks fo
 
 Before opening a PR or resubmitting a patch, obtain independent requirements and engineering reviews, including for documentation changes. Record changed requirements and consequential decisions in the same PR so readers can understand them without the original discussion.
 
-Check GitHub effects before and after a push. Default to Draft PRs with Conventional Commits titles. For authorized merges, prefer queued squash. Use direct squash only when no queue is configured and checks pass. Report unavailable skills, missing evidence, and what you verified. Hold delivery if a required check is unmet.
+Check GitHub effects before and after a push. Use Conventional Commits titles. For new PRs, assign the authenticated user. Open as Ready when merge checks pass, or start as Draft and mark it Ready after verification. For authorized merges, prefer queued squash. Use direct squash only when no queue is configured and checks pass. Report unavailable skills, missing evidence, and what you verified. Hold delivery if a required check is unmet.
