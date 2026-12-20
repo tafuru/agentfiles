@@ -2,6 +2,8 @@
 
 ## Identify the delivery
 
+For dependent changes, follow [stacked pull requests](stacked-pull-requests.md). Apply this guide to each layer and check which other PRs a branch update could affect.
+
 Confirm the base and head repositories, branches, current commit IDs and intended issue scope. Before creating a PR, check for an existing PR for that exact comparison, including forks. Reuse it for the same work when authorized. Follow [PR writing](pull-request-writing.md) for the title and body and [issue completion](issue-completion.md) for closing links.
 
 Editing the hosted title or description alone requires checking the current diff but no repository changes, new independent review, commit or push. Preserve fields outside the request. Before changing text on a queued or auto-merging PR, check the effect on the [squash message](merge-policy.md) and issue closure. Hold unsafe changes and report the conflict without changing delivery settings.

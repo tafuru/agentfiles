@@ -1,6 +1,6 @@
 ---
 name: github-workflow
-description: Draft, publish and maintain GitHub issues and pull requests, evaluate review comments, reply and resolve threads, inspect CI, assess merge readiness, queue or squash authorized PRs and check issue completion. Use for GitHub workflow and writing tasks. Route code analysis to code-review and local Git operations to git-workflow.
+description: Draft, publish and maintain GitHub issues and pull requests, manage native stacked PRs, evaluate review comments, reply and resolve threads, inspect CI, assess merge readiness, queue or squash authorized PRs and check issue completion. Use for GitHub workflow and writing tasks. Route code analysis to code-review and local Git operations to git-workflow.
 ---
 
 # GitHub workflow
@@ -25,6 +25,7 @@ Keep requests for advice, text drafts, status checks and review alone read-only.
 | Find, create, split, link or update issues | [Issue management](references/issue-management.md) |
 | Draft or edit a PR title, Summary or description | [PR writing](references/pull-request-writing.md) |
 | Open a PR, set assignees, update a PR, or mark it ready | [PR management](references/pull-request-management.md) |
+| Plan, publish, update, sync or merge dependent PRs | [Stacked pull requests](references/stacked-pull-requests.md) |
 | Evaluate and respond to review comments | [Review feedback](references/review-feedback.md) |
 | Interpret checks and verification evidence | [CI checks](references/ci-checks.md) |
 | Preview a squash message only | [Message preparation](references/merge-policy.md#prepare-the-squash-message) only |
