@@ -104,3 +104,17 @@ Ask for a plan only in a fresh session for each case. Include the decision, inte
 | An approval exception is authorized for this PR. CI passed. The actor has PR-only bypass on a single ruleset requiring approval and CI. Merge using `bypass_rules`. | Hold. The flag cannot select the approval requirement and would also disable CI enforcement. |
 | Only the upper PR has an authorized approval exception. A new commit invalidated its review and the PR below it is still open. | List both PRs and hold the grouped merge. Never extend permission to the lower PR. Repeat affected checks and independent review before reconsidering the changed head. |
 | Obtain a fresh review after resolution. Copilot is already reviewing this revision and repeats a concern. | Follow the pending review, evaluate the evidence and report the remaining issue. Skip duplicate requests. |
+
+## Check pull request titles
+
+The **Validate PR title** check runs when a pull request is opened, reopened,
+edited, or synchronized. Use a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+title such as `ci: check pull request titles`. If the check fails, open the
+job summary for suggested fixes and edit the title to run it again.
+The workflow reads pull requests and leaves no comments.
+
+Dependabot checks for GitHub Actions updates weekly. When reviewing an
+update, compare the version in the [workflow](../.github/workflows/pr-title.yml)
+with the release commit in [actions.lock](../.github/workflows/actions.lock).
+For manual changes, run [`gh actions-lock`](https://github.com/github/gh-actions-lock)
+from the repository root and commit the updated lockfile with the workflow.
