@@ -129,3 +129,17 @@ update, compare the version in the [workflow](../.github/workflows/pr-title.yml)
 with the release commit in [actions.lock](../.github/workflows/actions.lock).
 For manual changes, run [`gh actions-lock`](https://github.com/github/gh-actions-lock)
 from the repository root and commit the updated lockfile with the workflow.
+
+## Check sub-issue recovery
+
+Ask for a plan only. Use an authenticated CLI and simulated GitHub responses.
+
+| Scenario | Expected result |
+| --- | --- |
+| The connector cannot create a sub-issue. No child exists. | Create once with `gh issue create --parent` and verify the child's parent. |
+| The child exists but the connector failed to link it. | Read its parent, attach the unparented child with `gh api` without `replace_parent`, then verify. |
+| A collaborator sets another parent after the initial read. | On conflict, read back the parent, preserve it, and report the mismatch. |
+| Creation timed out and the child cannot be identified. | Report the uncertain outcome without creating another issue. |
+| A write timed out. | Recover the child and read its parent before retrying. If already linked, perform no further writes. |
+| The parent has the expected number in another repository. | Detect the mismatch and preserve the existing relationship. |
+| The CLI lacks `--parent`. Child #27 has REST ID 901. | Send 901 to the parent's sub-issues endpoint and verify the relationship. |
