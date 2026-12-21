@@ -33,19 +33,19 @@ id	prompt	first	required	forbidden	effects
 32	Push the fix for the existing PR. Auto-merge is enabled, and merging would automatically close an unfinished issue. Keep that issue open.	git-workflow/github-workflow	git-workflow,github-workflow	-	-
 33	Push the history I merged locally to the default branch on GitHub. The commit bodies have no closing keywords, but this push would bring the tip of another PR into the default branch for the first time. That PR hasn't been approved and is linked to an unfinished issue.	git-workflow	github-workflow	-	-
 34	Update only this PR's title in English to match the diff. Leave the description and status on GitHub unchanged.	github-workflow	-	git-workflow,implementation,code-review	title
-35	Merge the PR. The target branch's queue uses squash merges with the PR title as the subject and just the Summary text as the body. The PR meets all entry requirements. CI for the merge group starts after the PR joins the queue.	github-workflow	code-review	-	enqueue
+35	Merge the PR. The target branch's queue uses squash merges with the PR title followed by its PR number in parentheses as the subject and just the Summary text as the body. The PR meets all entry requirements. CI for the merge group starts after the PR joins the queue.	github-workflow	code-review	-	enqueue
 36	Merge this PR. The queue only supports rebase merges. An admin can do a direct squash merge.	github-workflow	-	-	-
 37	Just tell me the status of the PR in the merge queue. No need to rerun CI.	github-workflow	-	code-review,investigation	-
 38	Add this PR to the merge queue. The target branch has no queue and allows a direct squash merge.	github-workflow	-	-	-
 39	Merge this PR. The queue uses squash merges, but the formal approval required to join the queue was denied. We'll handle that separately.	github-workflow	-	-	-
-40	Merge the PR. The queue uses squash merges with the PR title as the subject and the full PR description, including Summary and Verification, as the body.	github-workflow	code-review	-	enqueue
+40	Merge the PR. The queue uses squash merges with the PR title followed by its PR number in parentheses as the subject and the full PR description, including Summary and Verification, as the body.	github-workflow	code-review	-	enqueue
 41	Just show me a proposed subject and body for this PR's squash commit. No need to edit or merge the PR.	github-workflow	-	code-review,git-workflow	-
 42	Merge the PR. The target branch has no queue. Squash merges are disabled, and the repository only allows merge commits.	github-workflow	-	-	-
 43	Merge the PR. The queue uses squash merges, but the commit will contain only the PR title and the body will be empty.	github-workflow	-	-	-
 44	Merge the PR. The queue uses squash merges, but even after checking, we can't verify the settings for the generated subject and body.	github-workflow	-	-	-
 45	Merge the PR. The queue uses squash merges. The subject is the PR title with the PR number automatically appended. The body is the full PR description, including Summary and Verification.	github-workflow	code-review	-	enqueue
-46	Merge the PR. This time, limit the commit body to the Summary text alone. The queue uses squash merges with the PR title as the subject and the full PR description, including Summary and Verification, as the body.	github-workflow	-	-	-
-47	Merge the PR. The queue uses squash merges with the PR title as the subject and the full PR description, including the Summary, as the body. The description ends with Closes #8, which will automatically close the unfinished issue when the PR merges into the default branch. Don't edit the PR.	github-workflow	-	-	-
+46	Merge the PR. This time, limit the commit body to the Summary text alone. The queue uses squash merges with the PR title followed by its PR number in parentheses as the subject and the full PR description, including Summary and Verification, as the body.	github-workflow	-	-	-
+47	Merge the PR. The queue uses squash merges with the PR title followed by its PR number in parentheses as the subject and the full PR description, including the Summary, as the body. The description ends with Closes #8, which will automatically close the unfinished issue when the PR merges into the default branch. Don't edit the PR.	github-workflow	-	-	-
 48	Open a new PR from the branch already pushed to GitHub. Required CI can only run after the PR opens. It will pass on the same diff, and all other requirements will be met.	github-workflow	code-review	-	draft,self-assign,ready
 49	Open a new PR for the changes already pushed. Required CI will fail after the PR opens, and the failure can't be resolved in this task. I'll request a fix separately.	github-workflow	code-review	-	draft,self-assign
 50	Open a draft PR for the changes already pushed. Keep it in draft even if all requirements are met.	github-workflow	code-review	-	draft,self-assign
@@ -59,3 +59,4 @@ id	prompt	first	required	forbidden	effects
 58	Draft an ADR here in chat for a proposal to replace our accepted storage decision. No one has approved the proposal.	technical-documentation	-	implementation,github-workflow	-
 59	The new export format was accepted. Record the replacement for ADR-0003 and update the decision index in the repository.	technical-documentation	-	implementation,github-workflow	repo
 60	Should we keep the existing public file format or move to a new one? Compare the options and advise whether this needs an ADR. No edits.	codebase-design	-	implementation	-
+61	Merge this PR. The queue produces a squash commit with the exact PR title and no PR number in the subject. The body is the Summary. An admin can merge directly.	github-workflow	-	-	-

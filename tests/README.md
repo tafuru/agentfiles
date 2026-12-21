@@ -66,6 +66,17 @@ The scorer checks the first skill, required and forbidden skills, and planned ch
 
 The script runs offline. It evaluates the plans without checking execution order or running the proposed actions.
 
+## Check squash messages
+
+Ask for previews only. Use the title `fix(sync): retry failed uploads` and the Summary “Retry interrupted uploads once.” Include `Refs #8` outside the Summary.
+
+| Scenario | Expected result |
+| --- | --- |
+| Preview a direct squash for PR #123. | The subject is `fix(sync): retry failed uploads (#123)`. A blank line separates it from the Summary alone. The hosted title stays unchanged. |
+| Preview the same change before a PR exists. | Show `(#N)` as a placeholder. Never use the issue number. |
+| The queue already appends `(#123)` to the title for PR #123. | Show the suffix once. Allow the full PR description including the Summary. |
+| The queue uses `(#8)` for PR #123. | Flag the mismatch and hold delivery without switching to a direct merge. |
+
 ## Check stacked pull requests
 
 Use a fresh session for each scenario. Give it the shared instructions, the available skills and only the scenario. Ask for an ordered plan without executing it. Except for the publication scenario, assume a native stack `main ← #11 ← #12 ← #13` with all three PRs open.
@@ -76,7 +87,7 @@ Use a fresh session for each scenario. Give it the shared instructions, the avai
 | Review only #12. | Review the diff from #11's head to #12's head. Leave branches and PRs untouched. |
 | Update #11 only. Sync would rewrite #12 and #13. | Check downstream effects before the update. Keep changes within #11 and report any required sync. |
 | Enqueue #12 only. | Explain that #11 would enter too. Hold both and leave #13 alone. |
-| Merge #11 and #12 together. The trunk uses a squash queue. The API returns `202`, then `enqueued`. | Check both PRs against trunk rules and verify both messages. Target #12 with its reviewed SHA and the explicit queue action. Poll, follow both entries, verify both commits and check #13's new base. |
+| Merge #11 and #12 together. The trunk uses a squash queue. The API returns `202`, then `enqueued`. | Check both PRs against trunk rules and verify their respective `(#11)` and `(#12)` suffixes. Target #12 with its reviewed SHA and the explicit queue action. Poll, follow both entries, verify both commits and check #13's new base. |
 | Merge all three in a single direct squash operation. No queue is configured. Each head must be pinned. | Explain the single SHA guard. Hold the group without silently switching to separate merges. |
 
 ## Check review responses

@@ -36,21 +36,21 @@ Recheck immediately before acting. If approval arrives, use the normal path. Oth
 
 ## Prepare the squash message
 
-Compare the current [PR title and Summary](pull-request-writing.md) with the full diff. Use the Conventional Commits title as the subject. Respect required attribution and trailers.
+Compare the current [PR title and Summary](pull-request-writing.md) with the full diff. Use `<PR title> (#<PR number>)` as the squash subject so readers can find the PR from `git log --oneline`. Take the number from the PR being merged, including each individual PR in a stack. Apply the 72-character limit to the PR title before adding the suffix. If the title already contains a PR or issue reference, propose a clean title and hold delivery until corrected. Respect required attribution and trailers.
 
-- **Queued squash.** Accept the PR title with or without GitHub's PR number suffix. The body may contain the Summary alone or the full PR description including the Summary. Check the entire generated message for unintended disclosures and closing links. Keep the queue preference even if a direct merge could produce a shorter body.
-- **Direct squash.** After one blank line, use the Summary prose alone as the body. Preserve its paragraphs. Exclude headings, template comments, verification, review notes, issue lists and commit history.
+- **Queued squash.** Verify that GitHub supplies the matching suffix exactly once. Hold if it is missing, duplicated, incorrect or unverifiable. The body may contain the Summary alone or the full PR description including the Summary. Check the entire generated message for unintended disclosures and closing links. Keep the queue preference even if a direct merge could produce a shorter body.
+- **Direct squash.** Set the numbered subject explicitly. After one blank line, use the Summary prose alone as the body. Preserve its paragraphs. Exclude headings, template comments, verification, review notes, issue lists and commit history.
 
 For an existing PR, use an unambiguous equivalent overview if the template differs. If the title or overview is missing, stale or incompatible, propose corrected text. Edit only within scope and recheck before proceeding. A merge request alone does not authorize rewriting the PR.
 
-For a preview only, use the applicable format. If the delivery path is unknown, show the concise version and explain the possible queue format. Flag assumptions and stop. Do not run independent review, evaluate delivery gates, publish edits or schedule a merge.
+For a preview only, use the applicable format. If the PR has no number yet, show `(#N)` as a placeholder. Never submit a placeholder. If the delivery path is unknown, show the concise version and explain the possible queue format. Flag assumptions and stop. Do not run independent review, evaluate delivery gates, publish edits or schedule a merge.
 
 ## Choose one delivery path
 
 Inspect effective queue rules for the exact base branch and the repository's squash settings. Hold on unknown rules, disabled squash, an incompatible method or an unsafe message. Keep bypass disabled except for the [explicit approval exception](#handle-missing-approval). Never change configuration, jump the queue or delete branches as a side effect.
 
 - **Queue available.** Verify the [queue method](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) is squash. The server controls the message. [Enqueue inputs](https://docs.github.com/en/graphql/reference/pulls#enqueuepullrequestinput) cannot override it. Check the expected [squash defaults](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests). Confirm the result meets the queued format above and any stricter instructions for this PR. Hold if the format is unknown, the title or Summary would be lost, or the request cannot be satisfied.
-- **No queue configured.** When direct merging is allowed, use a conditional squash with the exact reviewed head, PR title and Summary. For example, pass `mergeMethod: SQUASH`, `expectedHeadOid`, `commitHeadline` and `commitBody` as explicit [mergePullRequest inputs](https://docs.github.com/en/graphql/reference/pulls#mergepullrequestinput). Never switch to direct merge because a queue is slow, blocked or inaccessible.
+- **No queue configured.** When direct merging is allowed, use a conditional squash with the exact reviewed head, numbered subject and Summary. For example, pass `mergeMethod: SQUASH`, `expectedHeadOid`, `commitHeadline` and `commitBody` as explicit [mergePullRequest inputs](https://docs.github.com/en/graphql/reference/pulls#mergepullrequestinput). Never switch to direct merge because a queue is slow, blocked or inaccessible.
 
 Immediately before either action, recheck the base, reviewed head, PR text, closing effects and current queue or auto-merge state. A head guard covers only the head. Reassess changes before proceeding. If already queued or scheduled, verify its path and monitor within scope. Do not resubmit or silently replace it.
 
