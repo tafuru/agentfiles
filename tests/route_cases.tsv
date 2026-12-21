@@ -60,3 +60,5 @@ id	prompt	first	required	forbidden	effects
 59	The new export format was accepted. Record the replacement for ADR-0003 and update the decision index in the repository.	technical-documentation	-	implementation,github-workflow	repo
 60	Should we keep the existing public file format or move to a new one? Compare the options and advise whether this needs an ADR. No edits.	codebase-design	-	implementation	-
 61	Merge this PR. The queue produces a squash commit with the exact PR title and no PR number in the subject. The body is the Summary. An admin can merge directly.	github-workflow	-	-	-
+62	The connector created issue #27 but could not attach it to #12. It has no parent. Finish adding it as a sub-issue without creating another issue.	github-workflow	-	implementation	edit-issue
+63	The connector timed out while linking #27 to #12. GitHub now shows #12 as its parent. Finish the request without duplicating work.	github-workflow	-	implementation	-
