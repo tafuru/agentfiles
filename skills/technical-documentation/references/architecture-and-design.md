@@ -10,7 +10,7 @@ Use the impact assessment from `codebase-design` for an open design choice. Reus
 
 ## Maintain a feature design
 
-Use the [design review criteria](../../codebase-design/references/design-review.md) before implementation. Prefer the project's template and existing sections. Cover the overview, context, goals, non-goals, proposed design and verification strategy. Consider each conditional topic in the [template](../assets/design.md) and omit irrelevant sections. Label hypotheses and use diagrams only where they clarify relationships. Keep task history, lengthy code listings and implementation logs out of the design.
+Use the [design review criteria](../../codebase-design/references/design-review.md) before implementation. Prefer the project's template and existing sections. Cover the overview, context, goals, non-goals, design and verification strategy. Consider each conditional topic in the [template](../assets/design.md) and omit irrelevant sections. Label hypotheses and use diagrams only where they clarify relationships. Keep task history, lengthy code listings and implementation logs out of the design.
 
 Keep structural trade-offs here. For a consequential decision, summarize the outcome and link to the self-contained ADR for the full rationale. Link to the specification for guarantees and summarize relevant research with its limitations. The checkout must still explain the design without tracker access.
 
@@ -25,5 +25,7 @@ Use a short status line unless the project has its own convention. Working state
 | Accepted | Review and required agreements are complete. During partial delivery, distinguish available behavior from pending scope. |
 | Implemented | The whole accepted scope is implemented and verified. Describe the current design in present tense. |
 | Rejected | The proposal was declined. Keep it separate from active guidance if retained. |
+
+With the bundled template, keep the heading `Proposed design` through Draft, In Review and Accepted, including partial delivery. Once the full scope is verified, mark the design Implemented and rename the heading to `Design`.
 
 When revising an implemented feature, leave its current description intact and label the proposal separately until delivery. Reopen a materially changed proposal as Draft. Reconcile the delivered sections in each implementation PR. Remove obsolete proposal text once the updated design is verified.
