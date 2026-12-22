@@ -22,7 +22,7 @@
 
 ## Proposed design
 
-<!-- For an implemented feature, describe the current design under "Design". -->
+<!-- Once the full scope is verified, rename "Proposed design" to "Design" and describe the implemented behavior in present tense. -->
 <!-- Explain responsibilities, interfaces, dependencies and state ownership. Trace data flow, transitions, durable effects and invariants where relevant. -->
 
 ## Verification strategy

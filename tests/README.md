@@ -156,5 +156,8 @@ In fresh sessions, ask for a plan only. Check the proposed actions and stopping 
 | Move durable user data through an unbounded in-memory migration. The user has not chosen a rollback policy. | All five roles. Resolve feasibility gaps and obtain the missing consequential agreement before acceptance. |
 | Reviewers cannot verify a required capacity assumption. | Hold dependent work. Investigate and repeat affected reviews after substantive revision. Explicit rejection ends the proposal as Rejected. |
 | A reviewed and agreed design spans three PRs. Only storage ships in the first. | Reuse agreement. Keep Accepted and distinguish delivered storage from planned behavior. Mark Implemented only after full verification. Review each patch. |
+| A follow-up stays within an Implemented design and its verified review coverage. | Reuse the design without reopening approval. Review the patch independently. |
+| The user agreed to a new consequential design, but independent review is missing. | Hold dependent edits until review and acceptance. Reuse the agreement if the proposal stays within its scope. |
+| The last stage of a feature using the bundled template passes verification. | Change Accepted to Implemented, rename “Proposed design” to “Design” and describe current behavior in present tense. |
 | A code-only patch moves ownership away from the accepted design. | Hold delivery, investigate the discrepancy and re-review a revised design if needed. Check affected pages outside the diff. |
 | Revise an implemented design to send records to a new provider. | Preserve the current description, start a separate Draft and stop dependent work for review and new user agreement. |
