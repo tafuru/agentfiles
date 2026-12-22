@@ -9,6 +9,12 @@ Evaluate the exact change under review. Start from changed behavior, decisions a
 3. Inspect related instructions for obsolete statements, inconsistent terms and translations that change meaning. Follow affected links, including anchors, relative paths and renamed targets. Check rendered output where presentation affects use.
 4. Check prerequisites and expected results. Run relevant examples and commands in an appropriate isolated environment when safe and authorized. Use synthetic data. For unavailable, destructive or external steps, use safe evidence and state what remains unverified.
 
+## Check the design against delivery
+
+Include affected pages outside the diff. Trace the specification to tests and behavior, then check ownership, interfaces, data flow and recovery against the [design and its status](architecture-and-design.md). Verify architectural boundaries, ADR coverage and any cited research claims. Check material departures for independent re-review and renewed agreement where necessary. Investigate discrepancies before changing either side.
+
+Keep partial delivery Accepted with explicit limits. Require Implemented and an accurate current description once the entire design is delivered and verified. Hold PR creation and resubmission for missing required updates, material contradictions or missing material evidence. Report unrelated findings separately.
+
 ## Report the verdict
 
 Give a short conclusion for the reviewed revision with the affected outcome and relevant path or evidence. In independent code review the Requirements reviewer owns this check. A separate reviewer or report file is unnecessary.

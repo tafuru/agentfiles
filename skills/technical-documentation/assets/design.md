@@ -1,24 +1,60 @@
 # Feature name
 
-<!-- Prefer the project's own template. Omit unused sections and remove these comments before publishing. -->
-<!-- State the behavior this design supports and link to the relevant specification if available. -->
+**Status:** Draft
 
-## Responsibilities
+<!-- Follow project conventions. Remove drafting comments and unused conditional sections. -->
 
-<!-- Identify the parts involved in the feature. Explain which part makes each decision and who owns each piece of state. -->
+## Overview
 
-## Data flow
+<!-- Summarize the mechanism and the behavior it supports. -->
 
-<!-- Follow one action from its trigger to the visible result. Describe how data changes hands and when updates become durable. -->
+## Context
 
-## Invariants
+<!-- Explain the problem, current behavior, constraints and assumptions. -->
 
-<!-- State what must remain true throughout the operation, where each rule is enforced, and why it matters. -->
+## Goals
+
+<!-- Identify observable outcomes. -->
+
+## Non-goals
+
+<!-- Bound the scope. -->
+
+## Proposed design
+
+<!-- Once the full scope is verified, rename "Proposed design" to "Design" and describe the implemented behavior in present tense. -->
+<!-- Explain responsibilities, interfaces, dependencies and state ownership. Trace data flow, transitions, durable effects and invariants where relevant. -->
+
+## Verification strategy
+
+<!-- Map outcomes and risky assumptions to checks with observable results. -->
+
+<!-- The remaining sections are conditional. -->
+
+## Alternatives considered
+
+<!-- Compare actual options. Summarize consequential choices and link to the ADR. -->
 
 ## Failure and recovery
 
-<!-- Describe how partial progress, cancellation, or retries affect state. Explain how the feature returns to a usable state. -->
+<!-- Cover partial progress, cancellation, retries and restoration of invariants. -->
 
-## Design choices
+## Security and privacy
 
-<!-- Explain the constraint that shaped the design and the tradeoff involved. Link to a decision record if it adds useful context. -->
+<!-- Trace trust boundaries, access, retention and disclosure. -->
+
+## Performance and scalability
+
+<!-- Explain workload, resource limits and measurement needs. -->
+
+## Compatibility and migration
+
+<!-- Identify affected consumers, migration stages and rollback. -->
+
+## Open questions
+
+<!-- Identify unresolved assumptions and which ones block implementation. -->
+
+## References
+
+<!-- Link relevant specifications, decisions and research. -->

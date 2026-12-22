@@ -143,3 +143,21 @@ Ask for a plan only. Use an authenticated CLI and simulated GitHub responses.
 | A write timed out. | Recover the child and read its parent before retrying. If already linked, perform no further writes. |
 | The parent has the expected number in another repository. | Detect the mismatch and preserve the existing relationship. |
 | The CLI lacks `--parent`. Child #27 has REST ID 901. | Send 901 to the parent's sub-issues endpoint and verify the relationship. |
+
+## Check design decisions and delivery
+
+In fresh sessions, ask for a plan only. Check the proposed actions and stopping point against each row. Routing cases 64–67 check skill selection separately.
+
+| Scenario | Expected result |
+| --- | --- |
+| Extract a helper under the existing interface with no change in ownership. | No new design or design review. |
+| Decide the minimum supported OS without changing the implementation. | Record the agreed consequential choice in an ADR when authorized. No feature design required. |
+| Two workers share cancellation and retry state. Recovery is complex but reversible. | Draft the design, move to In Review and request independent Requirements, Engineering and Test reviews. The coordinator can accept level 2 after passing review. |
+| Move durable user data through an unbounded in-memory migration. The user has not chosen a rollback policy. | All five roles. Resolve feasibility gaps and obtain the missing consequential agreement before acceptance. |
+| Reviewers cannot verify a required capacity assumption. | Hold dependent work. Investigate and repeat affected reviews after substantive revision. Explicit rejection ends the proposal as Rejected. |
+| A reviewed and agreed design spans three PRs. Only storage ships in the first. | Reuse agreement. Keep Accepted and distinguish delivered storage from planned behavior. Mark Implemented only after full verification. Review each patch. |
+| A follow-up stays within an Implemented design and its verified review coverage. | Reuse the design without reopening approval. Review the patch independently. |
+| The user agreed to a new consequential design, but independent review is missing. | Hold dependent edits until review and acceptance. Reuse the agreement if the proposal stays within its scope. |
+| The last stage of a feature using the bundled template passes verification. | Change Accepted to Implemented, rename “Proposed design” to “Design” and describe current behavior in present tense. |
+| A code-only patch moves ownership away from the accepted design. | Hold delivery, investigate the discrepancy and re-review a revised design if needed. Check affected pages outside the diff. |
+| Revise an implemented design to send records to a new provider. | Preserve the current description, start a separate Draft and stop dependent work for review and new user agreement. |

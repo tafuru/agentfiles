@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Plan module boundaries, interfaces, data ownership and dependencies. Leave code changes to implementation. Compare options against the existing code and identify consequential decisions. Also provides guidance on interfaces and test boundaries.
+description: Decide when a design document is required and coordinate independent pre-implementation design reviews. Plan module boundaries, interfaces, data ownership and dependencies. Leave code changes to implementation. Compare options against the existing code and identify consequential decisions. Also provides guidance on interfaces and test boundaries.
 ---
 
 # Codebase design
@@ -28,6 +28,10 @@ Classify **each decision** by reach, cost to reverse and constraints on future c
 For levels 2 and 3, compare options against the same scenarios and constraints. Explain which responsibilities move, who owns data and failure recovery, and what callers must know. Use existing tests or propose checks at observable boundaries. Address compatibility, resource limits, access, privacy and operational cost where they distinguish the options.
 
 If a provider claim, resource limit or compatibility assumption could change the choice, use `investigation` to test it against the same workload and constraints. Carry the evidence and its limits into the comparison. Keep research recommendations distinct from accepted decisions.
+
+## Check the design before implementation
+
+For levels 2 and 3, apply the [design review criteria](references/design-review.md) before implementation. When a proposal is required, complete independent review before seeking final agreement on open choices. Clarify missing requirements early.
 
 ## Respect agreements and scope
 
