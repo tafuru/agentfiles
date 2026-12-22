@@ -5,6 +5,8 @@ description: Independently review local changes, a branch, a commit or a pull re
 
 # Code review
 
+For an unimplemented proposal, use [design review](../codebase-design/references/design-review.md). Apply the patch procedure below to actual diffs, including design-only PRs. Compare implementation with the accepted design and verify that material departures received the necessary review and agreement.
+
 Review the change the user actually requested. Review alone authorizes no edits, commits, external comments, approvals or merges.
 
 ## Establish one review target

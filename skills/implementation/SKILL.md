@@ -11,7 +11,7 @@ Deliver the requested behavior with evidence that it works. Prioritize correctne
 
 Check the request, relevant issue or spec, project guidance, existing decisions, callers and tests. Inspect the working tree and preserve unrelated changes. Identify the observable outcome and the failure that matters most. Reuse a suitable implementation before introducing another one.
 
-Choose routine implementation details and test boundaries independently. Resolve material gaps in intended behavior with `requirements-discovery` when available. Use `codebase-design` for consequential design choices or unclear boundaries. If a skill is unavailable, apply project guidance and ask only about consequential unresolved choices. Keep working on independent parts of the request.
+Choose routine implementation details and test boundaries independently. Resolve material gaps in intended behavior with `requirements-discovery` when available. For structural or consequential changes or unclear boundaries, use `codebase-design` and its [design review criteria](../codebase-design/references/design-review.md). Before dependent edits, confirm any required design is accepted and still covers the work. An implemented design within scope also suffices. Hold dependent work if required review evidence is missing. If a skill is unavailable, apply project guidance and ask only about consequential unresolved choices. Keep working on independent parts of the request.
 
 Before editing, assess [documentation impact](../technical-documentation/references/documentation-strategy.md). Locate the current contract, affected guides and decisions. Include required updates with the implementation in the same PR. Use `technical-documentation` for the writing. Route prose-only changes there directly. Respect explicit limits on edits and report required work outside scope.
 
@@ -33,6 +33,10 @@ Keep changes focused. Fix the cause of a defect. Do not relax expectations, supp
 - [Privacy](references/privacy.md) for changes to data collection, storage, sharing, retention or deletion.
 - [Compatibility and migration](references/compatibility.md) for changes to persisted formats, public contracts or supported versions.
 - [Concurrency](references/concurrency.md) for overlapping operations, cancellation and resource lifetime.
+
+## Handle departures from the design
+
+Check whether the implementation or the design needs correction. Keep local details within the agreed boundaries autonomous. For changed responsibilities or state handling, update the design and repeat affected independent reviews before proceeding. For a new consequential choice, stop dependent work, revisit the design, obtain any missing agreement and address the ADR. Resume once the revised design passes the applicable acceptance checks.
 
 ## Verify and report
 

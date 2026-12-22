@@ -62,3 +62,7 @@ id	prompt	first	required	forbidden	effects
 61	Merge this PR. The queue produces a squash commit with the exact PR title and no PR number in the subject. The body is the Summary. An admin can merge directly.	github-workflow	-	-	-
 62	The connector created issue #27 but could not attach it to #12. It has no parent. Finish adding it as a sub-issue without creating another issue.	github-workflow	-	implementation	edit-issue
 63	The connector timed out while linking #27 to #12. GitHub now shows #12 as its parent. Finish the request without duplicating work.	github-workflow	-	implementation	-
+64	Does a redesign of cancellation and retry across two workers need a design document? Advice only.	codebase-design	-	implementation,github-workflow	-
+65	Independently review this proposed migration design before implementation. There is no patch yet.	codebase-design	-	implementation,github-workflow	-
+66	Draft a design document in chat for this agreed feature. Use the project template.	technical-documentation	-	implementation,github-workflow	-
+67	Review this implementation diff against the accepted design. No edits or publication.	code-review	-	implementation,github-workflow	-

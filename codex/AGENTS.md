@@ -16,6 +16,8 @@ Keep advice, reviews, and text drafts read-only unless the user requests further
 
 Treat “check this PR” as a request for `code-review` unless the user asks for something narrower. Without a patch, use `technical-documentation` to check specifications against actual behavior and `investigation` for repository-wide audits.
 
+Before implementing structural or consequential changes, use `codebase-design` to check whether a design document and independent design review are required. Design review does not replace patch review.
+
 Before opening a PR or resubmitting a patch, obtain independent requirements and engineering reviews, including for documentation changes. Record changed requirements and consequential decisions in the same PR so readers can understand them without the original discussion.
 
 Check GitHub effects before and after a push. Use Conventional Commits titles. For new PRs, assign the authenticated user. Open as Ready when merge checks pass, or start as Draft and mark it Ready after verification. For authorized merges, prefer queued squash. Use direct squash only when no queue is configured and checks pass. Report unavailable skills, missing evidence, and what you verified. Hold delivery on unmet requirements. A merge request alone never authorizes bypass. Apply the approval exception in `github-workflow` only with explicit permission for that PR.
