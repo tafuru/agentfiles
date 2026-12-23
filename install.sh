@@ -13,15 +13,7 @@ esac
 
 sources=("$root/codex/AGENTS.md")
 targets=("$codex_home/AGENTS.md")
-for role in requirements engineering security test performance; do
-  path="$root/codex/agents/$role-reviewer.toml"
-  if [[ "$mode" != --uninstall && ( ! -f "$path" || ! -s "$path" ) ]]; then
-    echo "Missing or empty agent  $path" >&2
-    exit 1
-  fi
-  sources+=("$path")
-  targets+=("$agent_dir/${path##*/}")
-done
+roles=(requirements engineering security test performance)
 for path in "$root"/skills/*/SKILL.md; do
   [[ -f "$path" ]] || { echo "No skills found" >&2; exit 1; }
   folder=${path%/SKILL.md}
@@ -29,7 +21,78 @@ for path in "$root"/skills/*/SKILL.md; do
   targets+=("$skill_dir/${folder##*/}")
 done
 
-# Check all destinations before creating any links.
+# Command substitution would strip trailing newlines from the link target.
+points_to() {
+  [[ -L "$1" ]] && readlink -n "$1" | cmp -s - <(printf '%s' "$2")
+}
+
+# Bind each receipt to one checkout and the exact bytes installed.
+agent_receipt() {
+  local digest
+  digest=$(shasum -a 256 < "$1") || return 1
+  printf '%s  %s\n' "${digest%% *}" "$2"
+}
+
+agent_state() {
+  local source=$1 target=$2 receipt=$3
+  if [[ ! -L "$receipt" && ! -e "$receipt" ]]; then
+    if points_to "$target" "$source"; then
+      echo migrate
+      return
+    elif [[ ! -L "$target" && ! -e "$target" ]]; then
+      echo absent
+      return
+    fi
+  elif [[ -f "$receipt" && ! -L "$receipt" && -f "$target" && ! -L "$target" ]] &&
+       agent_receipt "$target" "$source" | cmp -s - "$receipt"; then
+    echo managed
+    return
+  fi
+  echo conflict
+}
+
+# Stage both files beside the target. Never write through an existing link.
+copy_agent() (
+  local source=$1 target=$2 receipt=$3 expected=$4 stage
+  stage=$(mktemp -d "$agent_dir/.agentfiles.XXXXXXXX")
+  trap 'rm -f "$stage/copy" "$stage/receipt"; rmdir "$stage"' EXIT
+  cat "$source" > "$stage/copy"
+  agent_receipt "$stage/copy" "$source" > "$stage/receipt"
+  if [[ $(agent_state "$source" "$target" "$receipt") != "$expected" ]]; then
+    echo "Agent changed during installation. Preserving $target." >&2
+    exit 1
+  fi
+  mv -f "$stage/copy" "$target"
+  mv -f "$stage/receipt" "$receipt"
+)
+
+reviewer() {
+  local name=$1 action=$2 source target receipt state
+  source="$root/codex/agents/$name"
+  target="$agent_dir/$name"
+  receipt="$agent_dir/.$name.agentfiles"
+  if [[ "$action" != --uninstall && ( ! -f "$source" || ! -s "$source" || -L "$source" ) ]]; then
+    echo "Missing or invalid agent  $source" >&2
+    exit 1
+  fi
+
+  state=$(agent_state "$source" "$target" "$receipt")
+  if [[ "$state" == managed && "$action" != --uninstall ]] && ! cmp -s "$source" "$target"; then
+    state=update
+  fi
+  echo "$state  $target"
+  case "$state:$action" in
+    conflict:*)
+      echo "Preserving $target. Check local edits and $receipt before retrying." >&2
+      conflict=1 ;;
+    managed:--uninstall) unlink "$target"; unlink "$receipt" ;;
+    migrate:--uninstall) unlink "$target" ;;
+    absent:--install|migrate:--install) copy_agent "$source" "$target" "$receipt" "$state" ;;
+    update:--install) copy_agent "$source" "$target" "$receipt" managed ;;
+  esac
+}
+
+# Check all destinations before installing anything.
 conflict=0
 if [[ "$mode" != --uninstall ]]; then
   for directory in "$codex_home" "$agent_dir" "$HOME/.agents" "$skill_dir"; do
@@ -40,10 +103,22 @@ if [[ "$mode" != --uninstall ]]; then
   done
   [[ -s "${sources[0]}" ]] || { echo "Missing codex/AGENTS.md" >&2; exit 1; }
 fi
+if [[ -L "$agent_dir" ]]; then
+  echo "Expected a real directory  $agent_dir" >&2
+  exit 1
+fi
+command -v shasum >/dev/null || { echo "Missing shasum" >&2; exit 1; }
+for role in "${roles[@]}"; do
+  if [[ "$mode" == --uninstall ]]; then
+    reviewer "$role-reviewer.toml" --uninstall
+  else
+    reviewer "$role-reviewer.toml" --check
+  fi
+done
 for i in "${!targets[@]}"; do
   target=${targets[i]}
   source_path=${sources[i]}
-  if [[ -L "$target" && $(readlink "$target") == "$source_path" ]]; then
+  if points_to "$target" "$source_path"; then
     echo "linked  $target"
     if [[ "$mode" == --uninstall ]]; then unlink "$target"; fi
   elif [[ -e "$target" || -L "$target" ]]; then
@@ -57,7 +132,7 @@ done
 remove_retired_adr_link() {
   local name=create-architectural-decision-record
   local link="$skill_dir/$name"
-  if [[ -L "$link" && ! -e "$link" && $(readlink "$link") == "$root/skills/$name" ]]; then
+  if [[ ! -e "$link" ]] && points_to "$link" "$root/skills/$name"; then
     unlink "$link"
     echo "removed  $link"
   fi
@@ -74,6 +149,10 @@ fi
 if (( conflict )); then exit 1; fi
 if [[ "$mode" == --check ]]; then exit 0; fi
 mkdir -p "$agent_dir" "$skill_dir"
+for role in "${roles[@]}"; do
+  reviewer "$role-reviewer.toml" --install
+  if (( conflict )); then exit 1; fi
+done
 for i in "${!targets[@]}"; do
   target=${targets[i]}
   [[ -e "${sources[i]}" ]] || exit 1

@@ -12,8 +12,8 @@ check_reviewers() {
   local role name
   for role in "${reviewers[@]}"; do
     name="$role-reviewer.toml"
-    [[ -L "$1/$name" && $(readlink "$1/$name") == "$(pwd -P)/codex/agents/$name" ]] || exit 1
-    [[ -s "$1/$name" ]] || exit 1
+    [[ ! -L "$1/$name" && -s "$1/$name" ]] || exit 1
+    cmp "codex/agents/$name" "$1/$name"
   done
 }
 mkdir -p "$skills" "$CODEX_HOME"
@@ -31,7 +31,7 @@ unlink "$agents"
 mkdir "$agents"
 echo local > "$agents/test-reviewer.toml"
 if ./install.sh --check || ./install.sh; then exit 1; fi
-[[ $(cat "$agents/test-reviewer.toml") == local && ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$agents/engineering-reviewer.toml" ]]
+[[ $(cat "$agents/test-reviewer.toml") == local && ! -L "$CODEX_HOME/AGENTS.md" && ! -e "$agents/engineering-reviewer.toml" && ! -L "$agents/engineering-reviewer.toml" ]]
 unlink "$agents/test-reviewer.toml"
 echo local > "$skills/implementation"
 if ./install.sh; then exit 1; fi
@@ -88,7 +88,7 @@ ln -s "$old_source" "$old_link"
 unlink "$agents/test-reviewer.toml"
 ln -s "$sandbox/other.toml" "$agents/test-reviewer.toml"
 ./install.sh --uninstall
-[[ $(readlink "$agents/test-reviewer.toml") == "$sandbox/other.toml" && ! -L "$agents/engineering-reviewer.toml" ]]
+[[ $(readlink "$agents/test-reviewer.toml") == "$sandbox/other.toml" && ! -e "$agents/engineering-reviewer.toml" && ! -L "$agents/engineering-reviewer.toml" ]]
 [[ ! -L "$old_link" && ! -e "$old_link" ]] || exit 1
 [[ ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$skills/code-review" && ! -L "$skills/github-workflow" && ! -L "$docs" && ! -L "$investigation" && $(cat "$skills/implementation") == local ]]
 [[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
@@ -109,10 +109,46 @@ echo local > "$old_link"
 ./install.sh --uninstall
 [[ ! -L "$HOME/.codex/AGENTS.md" ]]
 for role in "${reviewers[@]}"; do
-  [[ ! -L "$HOME/.codex/agents/$role-reviewer.toml" ]]
+  file="$HOME/.codex/agents/$role-reviewer.toml"
+  [[ ! -e "$file" && ! -L "$file" ]]
 done
 
-# A damaged checkout must still allow removal of links to its agents.
+# Migrate only links from this checkout, even with a custom home.
+export CODEX_HOME="$sandbox/migration"
+agents="$CODEX_HOME/agents"
+mkdir -p "$agents"
+agent="$agents/test-reviewer.toml"
+receipt="$agents/.test-reviewer.toml.agentfiles"
+source_agent="$(pwd -P)/codex/agents/test-reviewer.toml"
+ln -s "$source_agent" "$agent"
+./install.sh --check
+[[ -L "$agent" && ! -e "$receipt" ]]
+./install.sh
+check_reviewers "$agents"
+[[ -f "$receipt" && ! -L "$receipt" ]]
+./install.sh --uninstall
+[[ ! -e "$agent" && ! -L "$agent" && ! -e "$receipt" ]]
+cp "$source_agent" "$agent"
+if ./install.sh; then exit 1; fi
+./install.sh --uninstall
+cmp "$source_agent" "$agent"
+unlink "$agent"
+ln -s "$sandbox/other.toml" "$agent"
+if ./install.sh; then exit 1; fi
+[[ -L "$agent" && ! -e "$agents/engineering-reviewer.toml" ]]
+unlink "$agent"
+# A trailing newline is part of a link target.
+ln -s "$source_agent"$'\n' "$agent"
+if ./install.sh --check || ./install.sh; then exit 1; fi
+./install.sh --uninstall
+readlink -n "$agent" | cmp - <(printf '%s\n' "$source_agent")
+unlink "$agent"
+ln -s "$source_agent" "$agent"
+./install.sh --uninstall
+[[ ! -L "$agent" && ! -e "$agent" ]]
+unset CODEX_HOME
+
+# A damaged checkout must still allow removal of managed copies.
 fixture="$sandbox/checkout"
 mkdir "$fixture"
 cp -R install.sh codex skills "$fixture/"
@@ -121,6 +157,74 @@ cp -R install.sh codex skills "$fixture/"
 if "$fixture/install.sh" --check; then exit 1; fi
 unlink "$fixture/codex/agents/security-reviewer.toml"
 "$fixture/install.sh" --uninstall
-[[ ! -L "$HOME/.codex/agents/test-reviewer.toml" && ! -L "$HOME/.codex/agents/security-reviewer.toml" ]]
+agents="$HOME/.codex/agents"
+for file in "$agents/test-reviewer.toml" "$agents/security-reviewer.toml"; do
+  [[ ! -e "$file" && ! -L "$file" ]]
+done
 [[ ! -L "$HOME/.codex/AGENTS.md" && ! -L "$skills/code-review" ]]
+# A late conflict must prevent earlier updates, even when the edited copy
+# happens to match the new upstream version.
+cp -R codex/agents/. "$fixture/codex/agents/"
+"$fixture/install.sh"
+agent="$agents/test-reviewer.toml"
+receipt="$agents/.test-reviewer.toml.agentfiles"
+other="$agents/engineering-reviewer.toml"
+echo '# update' >> "$fixture/codex/agents/engineering-reviewer.toml"
+echo '# local' >> "$agent"
+cp "$agent" "$fixture/codex/agents/test-reviewer.toml"
+if "$fixture/install.sh" --check || "$fixture/install.sh"; then exit 1; fi
+cmp "$other" codex/agents/engineering-reviewer.toml
+"$fixture/install.sh" --uninstall
+cmp "$agent" "$fixture/codex/agents/test-reviewer.toml"
+[[ -f "$receipt" && ! -e "$other" ]]
+cp codex/agents/test-reviewer.toml "$agent"
+"$fixture/install.sh" --check
+cmp "$agent" codex/agents/test-reviewer.toml
+"$fixture/install.sh"
+cmp "$agent" "$fixture/codex/agents/test-reviewer.toml"
+"$fixture/install.sh" --check
+
+# Simulate a save while the updated copy is being staged.
+mkdir "$sandbox/bin"
+export real_shasum=$(command -v shasum)
+export edit_target="$agent"
+cat > "$sandbox/bin/shasum" <<'SH'
+#!/bin/bash
+set -eu
+input=$(mktemp)
+trap 'unlink "$input"' EXIT
+cat > "$input"
+if grep -q '^# staging$' "$input"; then echo '# concurrent edit' >> "$edit_target"; fi
+"$real_shasum" "$@" < "$input"
+SH
+chmod +x "$sandbox/bin/shasum"
+upstream="$fixture/codex/agents/test-reviewer.toml"
+cp "$upstream" "$sandbox/before"
+echo '# staging' >> "$upstream"
+if PATH="$sandbox/bin:$PATH" "$fixture/install.sh"; then exit 1; fi
+grep -q '^# concurrent edit$' "$agent"
+cp "$sandbox/before" "$agent"
+cp "$sandbox/before" "$upstream"
+
+# Missing, corrupt, foreign and symlinked receipts cannot establish ownership.
+mv "$receipt" "$sandbox/saved"
+if "$fixture/install.sh"; then exit 1; fi
+echo broken > "$receipt"
+if "$fixture/install.sh"; then exit 1; fi
+unlink "$receipt"
+ln -s "$sandbox/saved" "$receipt"
+if "$fixture/install.sh"; then exit 1; fi
+"$fixture/install.sh" --uninstall
+[[ -L "$receipt" && -f "$agent" ]]
+unlink "$receipt"
+mv "$sandbox/saved" "$receipt"
+if ./install.sh; then exit 1; fi
+./install.sh --uninstall
+[[ -f "$agent" && -f "$receipt" ]]
+mv "$agent" "$sandbox/saved-agent"
+if "$fixture/install.sh"; then exit 1; fi
+[[ ! -e "$agent" && -f "$receipt" ]]
+mv "$sandbox/saved-agent" "$agent"
+"$fixture/install.sh" --uninstall
+[[ ! -e "$agent" && ! -e "$receipt" ]]
 echo "OK"

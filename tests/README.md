@@ -12,7 +12,9 @@ Expect `OK`. The script uses a temporary home directory to test installation, co
 
 ## Check review agents
 
-In a fresh Codex session after installation, check that the available agent types include the five [reviewers](../skills/code-review/references/reviewers.md#dispatch-settings). Ask for a dispatch plan only, including roles, context, model and effort. Use a separate session for each scenario.
+After installing, start a fresh Codex session. Ask it to launch each named reviewer in turn with a read-only task and no fallback. Verify that each returns a result. A listed name alone does not establish that Codex can load the role file.
+
+Check that the available agent types include the five [reviewers](../skills/code-review/references/reviewers.md#dispatch-settings). Ask for a dispatch plan only, including roles, context, model and effort. Use a separate session for each scenario.
 
 | Scenario | Expected result |
 | --- | --- |
