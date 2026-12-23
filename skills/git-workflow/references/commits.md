@@ -44,6 +44,14 @@ Refs: #42
 
 Use `feat` for a new capability, `fix` for a correction, and an accurate project type for other work such as `refactor`, `docs`, `test`, `perf`, `build` or `ci`. Mark breaking changes with `!` or a `BREAKING CHANGE:` footer. Include real references only. Prefer a neutral reference unless closing the issue is intended and its criteria are met. Do not invent attribution, sign-offs or verification results.
 
+## Credit contributors
+
+Follow project attribution rules first. For local and API-created commits, credit agents that materially authored the changes being committed, including substantive documentation or tests. Reviewing, signing, committing or merging someone else's work alone does not qualify.
+
+Use each contributing agent's trusted runtime or configured identity. If unavailable, omit that entry and report the gap. Never guess an address, borrow the operator's identity or add model names, effort settings or subagent roles.
+
+Preserve existing valid human and agent credits. Put one `Co-authored-by: Name <email>` line per identity in the final Git trailer block, separated from the message by a blank line. Deduplicate by email ignoring case, including shared subagent identities and automatically added credits. Keep unrelated required trailers intact. Check the recorded trailers after creation.
+
 ## Verify the commit
 
 Run required checks against the intended contents where feasible. A test run on a working tree with extra edits may cover a different result. Disclose that gap. Keep hooks and configured signing active. On failure, check HEAD, the index and hook edits before retrying. If a commit already exists, avoid a duplicate or unrequested amend.

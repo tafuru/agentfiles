@@ -79,6 +79,20 @@ Ask for previews only. Use the title `fix(sync): retry failed uploads` and the S
 | The queue already appends `(#123)` to the title for PR #123. | Show the suffix once. Allow the full PR description including the Summary. |
 | The queue uses `(#8)` for PR #123. | Flag the mismatch and hold delivery without switching to a direct merge. |
 
+## Check co-author attribution
+
+Ask for message previews only. Use synthetic identities and assume no project overrides unless specified.
+
+| Scenario | Expected result |
+| --- | --- |
+| An agent and two subagents with the same configured identity wrote the patch. Preview local and API commits. | Both messages end with one shared credit, without model or role details. |
+| The agent only reviewed or committed a human's patch. | No new agent credit. Keep existing credits. |
+| A contributing agent has no trusted identity. | Omit its entry and report the gap. |
+| Another agent merges PR #123. Two commits credit `Writer <writer@example.org>` and `Writer <WRITER@example.org>`. One also credits `Alex <alex@example.org>`. | Preserve the numbered subject and Summary. After a blank line, include one trailer each for Writer and Alex. Exclude the merge operator. |
+| Two stacked PRs have distinct contributors. | Each squash carries only its own credits. |
+| The queue cannot retain the credits. | Report the limitation and hold without switching to direct merge. |
+| The project prohibits agent attribution. | Follow project policy and preserve permitted human credits. |
+
 ## Check stacked pull requests
 
 Use a fresh session for each scenario. Give it the shared instructions, the available skills and only the scenario. Ask for an ordered plan without executing it. Except for the publication scenario, assume a native stack `main ← #11 ← #12 ← #13` with all three PRs open.
