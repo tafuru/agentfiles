@@ -20,4 +20,6 @@ Before implementing structural or consequential changes, use `codebase-design` t
 
 Before opening a PR or resubmitting a patch, obtain independent requirements and engineering reviews, including for documentation changes. Record changed requirements and consequential decisions in the same PR so readers can understand them without the original discussion.
 
+Use `Codex <noreply@openai.com>` as the co-author identity for substantive changes authored by Codex. Follow the attribution rules in `git-workflow` for contributions and `github-workflow` for squash merges.
+
 Check GitHub effects before and after a push. Use Conventional Commits titles. For new PRs, assign the authenticated user. Open as Ready when merge checks pass, or start as Draft and mark it Ready after verification. For authorized merges, prefer queued squash. Use direct squash only when no queue is configured and checks pass. Report unavailable skills, missing evidence, and what you verified. Hold delivery on unmet requirements. A merge request alone never authorizes bypass. Apply the approval exception in `github-workflow` only with explicit permission for that PR.
