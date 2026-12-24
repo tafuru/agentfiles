@@ -1,6 +1,6 @@
 ---
 name: requirements-discovery
-description: Clarify requirements, challenge assumptions, and identify acceptance criteria one decision at a time. Use when the user wants to explore requirements or an unresolved choice affects behavior, scope, or compatibility. Skip routine changes with clear requirements.
+description: Clarify requirements, challenge assumptions, and identify acceptance criteria one decision at a time. Use when the user wants to explore requirements or an unresolved choice affects behavior, scope, or compatibility. Check for missing edge cases and verifiable quality criteria before design. Skip purely editorial corrections.
 ---
 
 # Requirements discovery
@@ -11,7 +11,24 @@ Help the user decide what a change should do and how they will know it works. St
 
 Read the relevant conversation, project guidance, decisions, code, and tests as available. Preserve earlier choices. Distinguish current behavior from requested behavior and from your own proposals. If sources disagree, explain the specific conflict.
 
-Use the [discovery checklist](references/discovery-checklist.md) when looking for overlooked consequences. Follow only the paths that could change this decision. Resolve ordinary, reversible implementation details from project conventions.
+## Match discovery to risk
+
+Apply relevant project criteria alongside these defaults. No project configuration is required. Assess impact before design, even when the requested change looks small. Reassess as evidence changes. Use the [discovery checklist](references/discovery-checklist.md) at the appropriate depth.
+
+- **Minimal** — For a clear local change, check only affected boundaries. Resolve ordinary, reversible details from project conventions.
+- **Standard** — For a typical feature, scan all 16 areas for relevance and explore the applicable ones.
+- **Comprehensive** — For substantial risk or complex interactions, also check combinations across components and obtain independent requirements review. Escalate for credible data loss, security or financial harm, complex asynchronous recovery, breaking external contracts, risky migrations or consequential nondeterministic output.
+
+Define [observable quality criteria](references/discovery-checklist.md#define-observable-quality-criteria) for material constraints at any depth. Skip the checklist for a purely editorial correction.
+
+## Classify material findings
+
+- **Requirement** — Derive a verifiable acceptance criterion from an agreed rule.
+- **Assumption** — State the basis for a low-impact, reversible inference. Keep it distinct from agreed behavior.
+- **Out of scope** — Cite the agreement or constraint that excludes the case. Silence alone cannot justify exclusion.
+- **Open question** — Identify the unresolved choice and what it blocks. Hold dependent implementation until resolved.
+
+Never infer permission for deletion or irreversible changes. Ask about unsettled risks to data, security, privacy, payments, compatibility, significant user-visible behavior, scope changes and external contracts.
 
 If a technical fact would settle an open question, use `investigation` for that fact within the consultation scope. Separate what is feasible from what the user prefers. Ask about the remaining choice.
 
@@ -23,6 +40,12 @@ Pick the open decision that most affects the remaining choices. Prefer a concret
 - Ask **one question at a time** by default. Wait for the answer before advancing dependent decisions. Follow the user's preferred pace if they request a different format.
 - Reassess after each reply. Drop questions made irrelevant by the answer. Revisit an agreement only if new evidence changes its consequences.
 - If the user wants a recommendation without questions, give it and identify material assumptions. Keep deferred decisions open.
+
+## Review Comprehensive requirements
+
+Before finalizing Comprehensive requirements, give a fresh `requirements-reviewer` the proposed outcomes, evidence, constraints and classifications. Follow the [reviewer dispatch and fallback guidance](../code-review/references/reviewers.md#dispatch-settings) for this role alone. Request a read-only check for omissions, consequential assumptions, unsupported exclusions and unresolved blockers. Give the reviewer no other reviews or preferred verdict.
+
+Resolve findings against evidence and bring remaining choices back one at a time. Recheck material revisions independently. If independent review is unavailable, disclose the gap and keep dependent work pending. This check neither triggers nor replaces design or patch review.
 
 ## Close the discussion
 

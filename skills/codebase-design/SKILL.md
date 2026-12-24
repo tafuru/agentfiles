@@ -13,6 +13,8 @@ For a vocabulary or test boundary lookup from `implementation`, consult [interfa
 
 Check the user's decisions, requirements, applicable project guidance and accepted architecture decision records (ADRs). Trace a representative operation through actual callers, boundaries, state changes and tests. Identify what must stay true for existing callers and stored data. Distinguish observed facts from assumptions.
 
+Before proposing a design for a new feature, a material requirements gap, complex interactions or a substantial behavioral risk, check whether discovery covers the current scope. Use `requirements-discovery` for missing coverage, including any required independent requirements review. Reuse valid results. If the skill is unavailable, flag missing evidence and hold decisions that depend on it.
+
 Identify the specific friction or new constraint. Consider keeping the current structure. Introduce a boundary only when it isolates a concrete reason to change, clarifies ownership or makes a meaningful behavior observable.
 
 ## Choose a proportionate response
