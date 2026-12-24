@@ -12,7 +12,7 @@ Use project terminology in the deliverable. Map it to these concepts when evalua
 | Leverage | Which guarantees can many callers or tests rely on through a small contract? |
 | Locality | If one policy changes, how many independent places need to change with it? |
 
-## Choosing a test boundary
+## Finding an observable seam
 
 Name the behavior, initial state, action and observable outcome. For each proposed seam, say what it detects and which risk remains outside it. Prefer evidence that survives internal restructuring.
 

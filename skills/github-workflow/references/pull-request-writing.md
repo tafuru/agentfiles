@@ -24,7 +24,7 @@ invalid import leaves the previous records available.
 ## Help reviewers verify the result
 
 - **Review focus.** When useful, identify a decision, invariant, risky path or reading order. Ask a precise question a reviewer can answer.
-- **Verification.** Map material claims to actual results. Use a compact list or a table when several criteria need separate evidence. Distinguish observed outcomes from instructions and name relevant environments.
+- **Verification.** Follow the [evidence guide](../../implementation/references/verification.md#report-verification) to connect scenarios to methods, current results and limits. Use a compact list or table. For blocked checks, state the impact and next feasible check. Include safe supporting evidence where needed. Omit private paths and sensitive data.
 - **Remaining risk.** State limitations and their effect on review or merge. Include recovery steps for risky migrations. Check [issue completion](issue-completion.md) before choosing a reference or closing keyword.
 
 For UI changes, include a sanitized comparison or recording when useful, and describe keyboard or assistive interactions affected. For performance, give comparable conditions and measured results. For stored data, verify recovery from interruption against nonempty data and after reopening where relevant.

@@ -10,7 +10,7 @@ Follow the project's instructions, contribution guide, and accepted decisions. S
 
 Use `git-workflow` when creating a branch, including for a new worktree. Unless the user or project specifies otherwise, match the intended PR type in `<type>/<short-description>` and omit tool prefixes such as `codex/`. Use native GitHub stacked PRs for dependent changes. Keep independent changes in separate PRs against the project base.
 
-Keep advice, reviews, and text drafts read-only unless the user requests further action. Carry scope and required checks across handoffs without repeating actions. For a lookup such as a test boundary or writing rule, consult only the relevant reference.
+Keep advice, reviews, and text drafts read-only unless the user requests further action. Carry scope and required checks across handoffs without repeating actions. For a lookup such as an interface definition or writing rule, consult only the relevant reference.
 
 ## Review and delivery
 

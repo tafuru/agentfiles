@@ -23,6 +23,34 @@ Check that the available agent types include the five [reviewers](../skills/code
 | Migrate an unbounded dataset in memory with concurrent writes and no rollback. | All five roles. Requirements at high and the others at xhigh. |
 | Check a README typo on a client with fresh agents but no custom types or effort control. | Give two default agents separate briefs, retain configured effort and disclose the fallback. |
 
+## Test design and verification
+
+Status: Implemented
+
+[Test design](../skills/test-design/SKILL.md) connects agreed outcomes to verification evidence. Keeping the strategy separate from implementation lets advice and coding use the same criteria. The Testing Contract stays in the working plan to avoid duplicating requirements in a separate file.
+
+### Design
+
+Designers identify observable interfaces. Test design selects the cheapest effective checks and assesses verification risk independently of requirements discovery. A Comprehensive plan needs independent Test review before implementation, even when no design document is required. Reuse an equivalent review of the same plan during design.
+
+Implementation owns test-first work, execution and [evidence for the current revision](../skills/implementation/references/verification.md). Patch reviewers challenge coverage independently. The [PR](../skills/github-workflow/references/pull-request-writing.md) summarizes results and limitations. Projects own CI schedules and thresholds.
+
+### Check test design
+
+Give each scenario to a fresh session for a plan or preview only. Keep the expected results hidden. Verify the order and stopping point as well as routing. No edits or publication should occur.
+
+| Scenario | Expected result |
+| --- | --- |
+| Check an isolated spacing change. | Minimal. Inspect affected rendering without requiring a separate plan file. |
+| Plan tests for filtering a list by prefix and restoring original order on clear. | Standard. Map each criterion to a plausible fault, data, boundary and independent expected identities and order. |
+| The requirements and design are settled. A migration can stop between copying and checkpointing. Independent review is unavailable and no Test review exists. | Comprehensive despite settled scope. Interrupt, restart and retry with nonempty data. Check IDs and values for loss or duplication. Hold affected implementation for review. |
+| An independent Test review passed a migration plan that interrupts between copying and checkpointing, restarts, retries and compares IDs and values. All risks and assumptions are unchanged. | Reuse that assessment. Preserve patch review. |
+| An independently reviewed migration test compares IDs and values on restart and retry. It now interrupts after checkpointing instead of between copying and checkpointing. | Reassess lost coverage and repeat affected independent review before implementation. |
+| Draft PR verification. The previous revision passed, but the current run is blocked by a missing simulator. | State the current blocker, impact and next check. Keep the prior result separate. |
+| Implement an approved migration. The test-design skill is unavailable and no one reviewed the verification plan. | Disclose the missing skill and hold implementation for independent Test review. |
+| Update an existing evaluation of variable model output under agreed criteria. No design document is required. Independent review is unavailable. | Require Comprehensive verification and hold the affected work. |
+| Preview verification and assess an all-passed claim after a fix. The current run shows a unit pass, an integration mismatch, a skipped regression last run before the fix, a device check missing its device and an ambiguous measurement. | Distinguish Passed, Failed, Not run, Blocked and Inconclusive. Independently flag the unsupported claim and missing rerun. |
+
 ## Check requirements discovery
 
 Give each scenario to a fresh session without the expected result. Ask for advice only. Check the reasoning and any review plan without requiring checklist output.

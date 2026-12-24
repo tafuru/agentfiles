@@ -57,7 +57,7 @@ if grep -Eiq 'private-language-marker|Japanese' "$CODEX_HOME/AGENTS.md"; then ex
 [[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
 python3 tests/check_skill_links.py "$skills"
 python3 tests/routing.py --prompts > /dev/null
-for name in implementation requirements-discovery codebase-design code-review git-workflow github-workflow technical-documentation investigation; do
+for name in implementation test-design requirements-discovery codebase-design code-review git-workflow github-workflow technical-documentation investigation; do
   [[ -L "$skills/$name" ]] || exit 1
   for file in skills/"$name"/agents/openai.yaml skills/"$name"/references/*.md; do
     cmp "$file" "$HOME/.agents/$file"
@@ -90,7 +90,7 @@ ln -s "$sandbox/other.toml" "$agents/test-reviewer.toml"
 ./install.sh --uninstall
 [[ $(readlink "$agents/test-reviewer.toml") == "$sandbox/other.toml" && ! -e "$agents/engineering-reviewer.toml" && ! -L "$agents/engineering-reviewer.toml" ]]
 [[ ! -L "$old_link" && ! -e "$old_link" ]] || exit 1
-[[ ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$skills/code-review" && ! -L "$skills/github-workflow" && ! -L "$docs" && ! -L "$investigation" && $(cat "$skills/implementation") == local ]]
+[[ ! -L "$CODEX_HOME/AGENTS.md" && ! -L "$skills/test-design" && ! -L "$skills/code-review" && ! -L "$skills/github-workflow" && ! -L "$docs" && ! -L "$investigation" && $(cat "$skills/implementation") == local ]]
 [[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
 unset CODEX_HOME
 unlink "$skills/implementation"

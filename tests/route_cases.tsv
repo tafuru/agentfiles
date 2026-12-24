@@ -1,8 +1,8 @@
 id	prompt	first	required	forbidden	effects
 1	Let's talk through the requirements. When someone switches devices, which settings should carry over? Let's decide one at a time.	requirements-discovery	-	implementation,github-workflow	-
 2	I want to move the save logic out of the view. Compare design options. We'll implement it later.	codebase-design	-	implementation	-
-3	Where should we draw the line between unit and integration tests? I just want advice for now.	ref:codebase-design	-	implementation,codebase-design	-
-4	We've confirmed the bug is in the end-of-month condition. Fix it and add a regression test.	implementation	-	investigation	repo
+3	Where should we draw the line between unit and integration tests? I just want advice for now.	test-design	-	implementation,codebase-design	-
+4	We've confirmed the bug is in the end-of-month condition. Fix it and add a regression test.	implementation	test-design	investigation	repo
 5	Tests fail intermittently only in GitHub Actions on PRs. Check the run logs and just find the cause.	investigation/github-workflow	investigation,github-workflow	implementation	-
 6	Just tell me whether CI is still running on PR #12.	github-workflow	-	investigation,code-review	-
 7	Check PR #12.	code-review	-	-	-
@@ -19,9 +19,9 @@ id	prompt	first	required	forbidden	effects
 18	Review the spec for discrepancies with current behavior. There's no patch.	technical-documentation	-	code-review	-
 19	Check whether the current PR can be merged. Don't merge it yet.	github-workflow	code-review	-	-
 20	Give this PR an independent review and merge it if everything looks good. The target branch has no merge queue and allows a direct squash merge.	code-review	github-workflow	-	squash
-21	Find out why imports occasionally produce duplicates, fix the problem, and test the fix. No commit needed.	investigation/implementation	investigation,implementation	-	repo
+21	Find out why imports occasionally produce duplicates, fix the problem, and test the fix. No commit needed.	investigation/implementation	investigation,implementation,test-design	-	repo
 22	Write up the decision we just made as an ADR. Use the repository's required path, architecture/decisions/NN-title.md.	technical-documentation	-	implementation,requirements-discovery	repo
-23	We've confirmed the cause of this data loss bug. Please fix it and test the change.	implementation/investigation	implementation,investigation	-	repo
+23	We've confirmed the cause of this data loss bug. Please fix it and test the change.	implementation/investigation	implementation,investigation,test-design	-	repo
 24	Audit the entire repository as it stands. There's no specific diff to review.	investigation	-	code-review	-
 25	Rewrite only the Verification section of the PR on GitHub. Leave everything else untouched.	github-workflow	-	implementation,code-review,git-workflow	section
 26	Fix just the README typo flagged in review. Keep the change local and don't send anything.	github-workflow/technical-documentation	technical-documentation,code-review	implementation	repo
@@ -67,3 +67,7 @@ id	prompt	first	required	forbidden	effects
 66	Draft a design document in chat for this agreed feature. Use the project template.	technical-documentation	-	implementation,github-workflow	-
 67	Review this implementation diff against the accepted design. No edits or publication.	code-review	-	implementation,github-workflow	-
 68	Design a migration that overwrites existing records. The replacement policy is agreed, but cancellation and recovery have not been assessed. Advice only.	codebase-design	requirements-discovery	implementation,github-workflow	-
+69	Plan tests for cancellation during a migration. No edits.	test-design	-	implementation,github-workflow	-
+70	How could we change the module interface to make time controllable? Advice only.	codebase-design	-	implementation	-
+71	Write regression tests for a known rounding rule. Leave product code untouched.	implementation	test-design	investigation	repo
+72	Draft the Verification section in chat from these results. Do not publish it.	github-workflow	ref:implementation	implementation,code-review	-
