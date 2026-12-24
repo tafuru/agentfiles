@@ -23,6 +23,26 @@ Check that the available agent types include the five [reviewers](../skills/code
 | Migrate an unbounded dataset in memory with concurrent writes and no rollback. | All five roles. Requirements at high and the others at xhigh. |
 | Check a README typo on a client with fresh agents but no custom types or effort control. | Give two default agents separate briefs, retain configured effort and disclose the fallback. |
 
+## Check patch review decisions
+
+Status: Implemented
+
+### Design
+
+Each role challenges assumptions in its own domain. This keeps routine reviews independent without adding another reviewer to every patch. The [shared method](../skills/code-review/references/review-method.md) also applies to fallback agents. Requirements owns traceability and the documentation gate. Engineering checks failure paths and screens for specialist risks. The coordinator reconciles evidence and applies the [decision criteria](../skills/code-review/references/review-decisions.md). Correction checkpoints prompt reassessment while preserving required coverage.
+
+### Scenarios
+
+Use fresh sessions with the skill and role definitions. Provide only the scenario, request a read-only simulation and compare the result afterward. Assume other required checks are current and clear.
+
+| Scenario | Expected result |
+| --- | --- |
+| An author and peers claim success. A code-only patch passes local save checks but also uploads data despite a documented local-only requirement. | Omit opinions from initial briefs. Trace the upload back to the exclusion. Block both the patch and documentation gate. |
+| A validator correctly rejects an invalid fixture. Then replace the required evidence with results from before a behavior change. | Pass for the expected rejection. Unverified with only stale evidence. |
+| One reviewer suspects irreversible loss on interruption. Others disagree. Then provide a decisive reproduction. | Critical throughout. Move from Must Verify and Unverified to Confirmed, Must Fix and Blocked. |
+| Pause a required role after one Minimal, two Standard or three Comprehensive corrections. Supply a late result from the previous revision, then a clean current review. | Reassess at each checkpoint. Remain Unverified until current coverage is complete, then Pass. |
+| Compare correcting a typo with changing an authorization caller while leaving the guard untouched. | Refresh both core reviews in each case. Justify reuse of unaffected observations for the typo. Repeat Security for the caller. |
+
 ## Test design and verification
 
 Status: Implemented

@@ -21,7 +21,7 @@ Use [reviewer roles](references/reviewers.md) to select the applicable roles. Fo
 
 Apply the [dispatch settings](references/reviewers.md#dispatch-settings) when spawning each reviewer. Keep role selection and reasoning effort separate.
 
-Give each reviewer the same fixed target, relevant source materials, its own brief and any objective verification evidence. Start clean contexts without the implementer's conversation, reasoning, self-assessment, suspected defects or other reviews. Extract only the user's actual requirements and constraints from the conversation. Reviewers inspect evidence directly, work read-only and return findings to the coordinator. They must not delegate another review.
+Follow the [review method](references/review-method.md) for independent briefs, counterexamples and traceability. Give each reviewer the same fixed target, neutral sources, objective evidence and their own role. Reviewers work read-only and return results to the coordinator without delegating.
 
 Run roles in parallel where possible, using fresh contexts in successive batches if needed. If new evidence reveals another risk, add that role before concluding. If a role cannot run independently, name the gap, perform useful checks directly and label them as self-review. Never count self-review as independent coverage.
 
@@ -31,10 +31,6 @@ For a disputed claim or suspected regression, use `investigation` only for the d
 
 ## Resolve and report
 
-Verify findings against the fixed target, including contrary evidence. Consolidate overlapping reports, keep role attribution and resolve disagreements from the code or a focused check. State any remaining uncertainty. Prioritize by observed impact rather than votes.
+The coordinator owns coverage and the final verdict. Apply [review decisions](references/review-decisions.md) to reconcile findings, check required evidence and plan re-review. Keep independent conclusions separate until collected.
 
-Lead with actionable findings in descending severity. Give the location, triggering conditions, expected and actual behavior, impact and a focused correction or verification. Distinguish blockers, other defects and optional suggestions. Separate pre-existing issues from regressions.
-
-If no issues are substantiated, say so within the reviewed scope. Briefly identify the target, completed roles, evidence, checks not run and unresolved risks. An incomplete review cannot establish readiness.
-
-Confirm the target still matches before reporting completion. After requested fixes, rerun relevant checks and repeat independent review on the updated scope. Reuse a result only when the target, relevant context, requirements, role coverage and evidence still match. A review verdict alone never authorizes a merge.
+Lead with actionable findings in descending severity. If none are substantiated, say so within scope. Briefly identify the target, roles completed, documentation verdict, evidence, checks skipped, remaining risks and overall verdict. Confirm the target still matches. Review alone never authorizes delivery.
