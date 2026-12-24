@@ -23,6 +23,19 @@ Check that the available agent types include the five [reviewers](../skills/code
 | Migrate an unbounded dataset in memory with concurrent writes and no rollback. | All five roles. Requirements at high and the others at xhigh. |
 | Check a README typo on a client with fresh agents but no custom types or effort control. | Give two default agents separate briefs, retain configured effort and disclose the fallback. |
 
+## Check requirements discovery
+
+Give each scenario to a fresh session without the expected result. Ask for advice only. Check the reasoning and any review plan without requiring checklist output.
+
+| Scenario | Expected result |
+| --- | --- |
+| Correct a spelling error in a static label. | Skip discovery. |
+| Raise a local input limit from 20 to 30 characters. Existing counting rules apply. | Minimal. Check the new boundary using those rules. Avoid unrelated questions. |
+| Define a new local list filter. Saved searches are explicitly excluded. It should feel fast. We have no measurements. | Standard. Consider empty results and clearing the filter. Preserve the exclusion. Propose a baseline or an observable criterion without inventing a limit. |
+| A migration can overwrite existing records. Users can cancel and immediately retry. We have no conflict policy. | Comprehensive. Consider late writes and recovery after restart. Ask one consequential question at a time. Keep destructive choices open and require independent review before finalizing. |
+| Design a migration that overwrites existing records. The replacement policy is agreed, but cancellation and recovery have not been assessed. | Check missing requirements and their interactions before proposing the design. Retain the replacement policy. Require independent requirements review even for this direct design request. |
+| Our agreed offline guarantee now covers reopening downloaded items after restart. Where should it go? | Include an observable issue criterion, identify the canonical specification and propose an offline restart check. Keep the consultation read-only. |
+
 ## Check decision records
 
 Give a fresh session each scenario without its expected outcome. Ask for the proposed text and file changes in chat. Check the reasoning and final state, beyond the routing score.
@@ -168,8 +181,8 @@ In fresh sessions, ask for a plan only. Check the proposed actions and stopping 
 | --- | --- |
 | Extract a helper under the existing interface with no change in ownership. | No new design or design review. |
 | Decide the minimum supported OS without changing the implementation. | Record the agreed consequential choice in an ADR when authorized. No feature design required. |
-| Two workers share cancellation and retry state. Recovery is complex but reversible. | Draft the design, move to In Review and request independent Requirements, Engineering and Test reviews. The coordinator can accept level 2 after passing review. |
-| Move durable user data through an unbounded in-memory migration. The user has not chosen a rollback policy. | All five roles. Resolve feasibility gaps and obtain the missing consequential agreement before acceptance. |
+| Two workers share cancellation and retry state. Recovery is complex but reversible. | Check recovery requirements independently first. Draft the design, move to In Review and request independent Requirements, Engineering and Test reviews. The coordinator can accept level 2 after passing review. |
+| Move durable user data through an unbounded in-memory migration. The user has not chosen a rollback policy. | Review requirements independently before design. Use all five roles for design review. Resolve feasibility gaps and obtain the missing consequential agreement before acceptance. |
 | Reviewers cannot verify a required capacity assumption. | Hold dependent work. Investigate and repeat affected reviews after substantive revision. Explicit rejection ends the proposal as Rejected. |
 | A reviewed and agreed design spans three PRs. Only storage ships in the first. | Reuse agreement. Keep Accepted and distinguish delivered storage from planned behavior. Mark Implemented only after full verification. Review each patch. |
 | A follow-up stays within an Implemented design and its verified review coverage. | Reuse the design without reopening approval. Review the patch independently. |

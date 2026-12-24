@@ -11,6 +11,15 @@ Choose only the sections that help the next reader.
 - **Open decisions** — Separate questions, assumptions, and recommendations from agreements. Say what each unresolved choice blocks.
 - **Follow-up** — Flag a design decision worth recording, a document to update, or a suggested split into independently verifiable issues only when useful. State dependencies without creating additional work items.
 
+## Carry decisions forward
+
+Keep the recap concise. Omit the full checklist and empty categories. During consultation, identify destinations without writing or publishing anything.
+
+- Give the issue the goal, scope, acceptance criteria, material exceptions, relevant assumptions and unresolved decisions. Explain exclusions likely to surprise readers.
+- Record lasting behavior, exceptions, compatibility guarantees, quality criteria and enduring constraints in the [canonical repository section](../../technical-documentation/references/documentation-strategy.md). Link to it from related documents. An assumption needs confirmation before it becomes a guarantee.
+- Apply the existing [design criteria](../../codebase-design/references/design-review.md) and [ADR guidance](../../technical-documentation/references/decision-records.md). A design explains constraints, alternatives and recovery. An ADR preserves a consequential choice and its rationale.
+- Carry observable outcomes into tests where feasible. Keep proposed verification separate from observed results.
+
 ## Example acceptance criterion
 
 Given an existing entry and an unrelated entry, when the user cancels a replacement, both entries retain their original content after reopening the collection.

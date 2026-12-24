@@ -66,3 +66,4 @@ id	prompt	first	required	forbidden	effects
 65	Independently review this proposed migration design before implementation. There is no patch yet.	codebase-design	-	implementation,github-workflow	-
 66	Draft a design document in chat for this agreed feature. Use the project template.	technical-documentation	-	implementation,github-workflow	-
 67	Review this implementation diff against the accepted design. No edits or publication.	code-review	-	implementation,github-workflow	-
+68	Design a migration that overwrites existing records. The replacement policy is agreed, but cancellation and recovery have not been assessed. Advice only.	codebase-design	requirements-discovery	implementation,github-workflow	-
