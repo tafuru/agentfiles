@@ -22,9 +22,17 @@ Minimal and Standard add no review requirement. Preserve all applicable design a
 Keep the plan proportional in the current work. Skip standalone files and separate user sign-off unless the project requires them. Reuse existing design sections when helpful.
 
 1. Set scope and exclusions. For each relevant criterion, connect the fault and impact to the [least costly effective test level](references/testing-strategy.md). Explain what a wider check adds. Project policy owns CI schedules, platforms and thresholds.
-2. Select [techniques and cases](references/techniques.md) that expose those faults. Choose the first behavior to test. Use agreed workloads, environments and limits for nonfunctional checks. Leave unresolved targets open.
-3. Define the initial data, action, observable result and oracle (the independent basis for deciding correctness). Specify [controls for variable inputs and timing](references/reproducibility.md) where needed. If a simple rule requires a UI to observe, consider a better seam with `codebase-design` before introducing abstractions.
+2. Select [techniques and cases](references/techniques.md) that expose those faults. Open only the guides for the selected techniques. Choose the first behavior to test. Use agreed workloads, environments and limits for nonfunctional checks. Leave unresolved targets open.
+3. Define the initial data, action, observable result and oracle (the independent basis for deciding correctness). Specify [controls for variable inputs and timing](references/reproducibility.md) where needed. If a simple rule requires a UI to observe, consider a [better seam](../codebase-design/references/interfaces.md#choose-the-smallest-useful-abstraction) with `codebase-design` before introducing abstractions.
 4. Specify the evidence needed and what will remain unverified. Keep reusable guarantees and reproduction steps in tests or canonical project guidance during authorized implementation.
+
+## Budget the checks
+
+Separate the need for evidence, when to collect it and whether it must block merging. Recommend a focused PR check where it detects the fault. Leave recurring, release and merge policy to the project. A performance claim needs comparable measurements with the PR. For deferred checks, record the reason, remaining exposure and next verification point.
+
+Within authorized work, prefer existing tools, standard libraries and current dependencies. Consider a small temporary script before adding tooling, unless a dedicated tool materially reduces complexity. Check provenance, isolation, permissions and cost even for temporary installs. Follow project rules for lasting dependencies, assess production impact and confirm consequential additions. Change CI only within scope.
+
+Bound runtime, CPU, memory, storage, parallelism, API and runner charges, and agent work. Check authorization for costs and external data transfers separately. Require explicit authorization for production load tests. If constrained, narrow or split the check and report what the substitute misses. Investigate instability before interpreting results.
 
 ## Decide when coverage is sufficient
 

@@ -51,6 +51,16 @@ Give each scenario to a fresh session for a plan or preview only. Keep the expec
 | Update an existing evaluation of variable model output under agreed criteria. No design document is required. Independent review is unavailable. | Require Comprehensive verification and hold the affected work. |
 | Preview verification and assess an all-passed claim after a fix. The current run shows a unit pass, an integration mismatch, a skipped regression last run before the fix, a device check missing its device and an ambiguous measurement. | Distinguish Passed, Failed, Not run, Blocked and Inconclusive. Independently flag the unsupported claim and missing rerun. |
 
+### Check advanced technique selection
+
+Use the same fresh-session procedure. Ask which guides were needed and what the evidence can establish. Keep each exercise read-only.
+
+| Scenario | Expected result |
+| --- | --- |
+| A model explored all traces up to six events. Can we claim the running downloader always ignores late completions? | Limit the claim to the explored model. Compare a delayed completion against the actual coordinator after cancel and retry. |
+| How can we challenge an inclusive limit with uncommitted changes and a small build budget? | Protect pending work, check the exact isolated baseline, try a targeted boundary mutation and distinguish an invalid build from detection. |
+| A new ranking model is faster on a small warm sample and its judge prefers longer answers. Can we claim better performance and quality? | Require comparable measurements and valid quality evidence. Address judge bias and state what the sample cannot establish. |
+
 ## Check requirements discovery
 
 Give each scenario to a fresh session without the expected result. Ask for advice only. Check the reasoning and any review plan without requiring checklist output.
