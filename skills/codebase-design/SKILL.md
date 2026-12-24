@@ -1,13 +1,13 @@
 ---
 name: codebase-design
-description: Decide when a design document is required and coordinate independent pre-implementation design reviews. Plan module boundaries, interfaces, data ownership and dependencies. Leave code changes to implementation. Compare options against the existing code and identify consequential decisions. Also provides guidance on interfaces and test boundaries.
+description: Decide when a design document is required and coordinate independent pre-implementation design reviews. Plan module boundaries, interfaces, data ownership and dependencies. Leave code changes to implementation. Compare options against the existing code and identify consequential decisions. Advise on interfaces and testability. Route test strategy to test-design.
 ---
 
 # Codebase design
 
 Recommend a structure that satisfies the requested behavior and keeps likely changes local. Scale the analysis to the decision. A design discussion by itself authorizes no edits, implementation or publication.
 
-For a vocabulary or test boundary lookup from `implementation`, consult [interfaces and test boundaries](references/interfaces.md) and return the relevant guidance directly. Skip the broader design process for a lookup.
+For a vocabulary or interface seam lookup, consult [interfaces and test boundaries](references/interfaces.md) and return the relevant guidance directly. Skip the broader design process for a lookup.
 
 ## Understand the change
 
@@ -32,6 +32,8 @@ For levels 2 and 3, compare options against the same scenarios and constraints. 
 If a provider claim, resource limit or compatibility assumption could change the choice, use `investigation` to test it against the same workload and constraints. Carry the evidence and its limits into the comparison. Keep research recommendations distinct from accepted decisions.
 
 ## Check the design before implementation
+
+When planning verification for a design, use `test-design` to choose checks. Include the fixed verification plan in independent Test review when Comprehensive so the same assessment can cover both. A test plan alone does not require a design document.
 
 For levels 2 and 3, apply the [design review criteria](references/design-review.md) before implementation. When a proposal is required, complete independent review before seeking final agreement on open choices. Clarify missing requirements early.
 

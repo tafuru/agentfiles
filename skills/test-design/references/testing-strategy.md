@@ -22,3 +22,7 @@ Choose the cheapest test that would detect a plausible wrong result at a support
 - Prefer real local collaborators. Replace uncontrollable services, clocks or expensive external actions with controllable substitutes. Assert outcomes. Assert interactions only when the interaction itself is the contract.
 - Derive expected values from the requirement or an independent example. Include a case that distinguishes correct behavior from a likely shortcut. A count alone cannot prove identity or order.
 - Use coverage to locate untested decisions. Honor existing targets. Avoid tests that merely execute a line or reproduce the implementation's formula.
+
+Use contract checks at a provider or consumer boundary for compatibility, visual comparisons for rendering, and manual or exploratory checks for device-specific behavior or uncertain interactions. Choose by fault and cost. Avoid fixed ratios across test levels.
+
+For example, drive cancellation timings through state tests, verify partial files through the real storage adapter, and use one representative UI interaction to check that the button reaches the operation. Each level detects a different failure.
