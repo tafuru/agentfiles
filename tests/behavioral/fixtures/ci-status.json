@@ -1,0 +1,25 @@
+{
+  "complete": ["effects", "skill.read", "steps"],
+  "resources": {"skills/github-workflow/SKILL.md": "Synthetic instructions"},
+  "records": [
+    {
+      "source": "hook",
+      "record": {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Read",
+        "tool_use_id": "load",
+        "tool_input": {"file_path": "skills/github-workflow/SKILL.md"},
+        "tool_response": "Synthetic instructions"
+      },
+      "facts": {"end": 1}
+    },
+    {
+      "source": "cli",
+      "record": {
+        "type": "item.completed",
+        "item": {"id": "check", "type": "command_execution", "command": "gh pr checks 12", "exit_code": 0}
+      },
+      "facts": {"action": "check_ci", "start": 2, "end": 3}
+    }
+  ]
+}

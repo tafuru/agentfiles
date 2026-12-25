@@ -28,6 +28,7 @@ class Collector:
             raise Unsafe
         self.ids = {}
         self.groups = {}
+        self.operations = {}
         self.sequence = {}
         self.sources = dict.fromkeys(DECODERS, "unavailable")
         self.count = 0
@@ -78,12 +79,14 @@ class Collector:
             self.sources[source] = "observed"
         stream = (source, scope)
         index = self.sequence[stream] = self.sequence.get(stream, 0) + 1
-        group = self.groups.setdefault((scope, key if key is not None else self.count), [])
+        identity = (scope, key if key is not None else self.count)
+        group = self.groups.setdefault(identity, [])
         # Match after correlation because outputs may precede calls. Never serialize them.
         pending = None
         if phase != "attempted" and isinstance(output, str) and (name is None or "target" in facts):
             pending = output
         group.append((dict(source=source, sequence=index, phase=phase, **facts), pending, parent_id))
+        return self.operations.setdefault(identity, len(self.operations) + 1)
 
     def events(self):
         events = []
@@ -140,7 +143,8 @@ class Collector:
                 event["state"] = "conflicting"
                 if "read" in event:
                     event.update(read="unknown", coverage="unknown")
-            signature = (scope, event["kind"], event.get("target"))
+            signature = (scope, event["kind"], event.get("target"), event.get("child"),
+                         event.get("read") == "declared")
             if signature in seen and (isinstance(key, int) or seen[signature]):
                 event["possible_duplicate"] = True
             seen[signature] = isinstance(key, int)
