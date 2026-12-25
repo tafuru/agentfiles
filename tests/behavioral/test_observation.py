@@ -50,6 +50,19 @@ class Evidence(unittest.TestCase):
         self.assertEqual(c.events()[0]["state"], "conflicting")
         self.assertEqual(len(c.events()), 2)
 
+    def test_empty_read_evidence(self):
+        for expected, output, read, coverage, evidence in (
+            ("", "", "content_verified", "full", "full"),
+            ("", None, "read", "unknown", None),
+            ("fixture", "", "read", "unknown", "mismatch"),
+        ):
+            with self.subTest(expected=expected, output=output):
+                collector = Collector({SKILL: expected})
+                collector.add("hook", dict(hook("PostToolUse", "x", file_path=SKILL), tool_response=output))
+                event, = collector.events()
+                self.assertEqual((event["read"], event["coverage"]), (read, coverage))
+                self.assertEqual(event["evidence"][0].get("coverage"), evidence)
+
     def test_evidence_levels(self):
         c = self.c
         c.add("cli", dict(type="item.completed", item=dict(type="agent_message", text="$code-review")))

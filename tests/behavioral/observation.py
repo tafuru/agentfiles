@@ -115,7 +115,7 @@ class Collector:
                 for item, (_, output, _) in zip(evidence, rows):
                     if output is None:
                         continue
-                    if output and output == expected:
+                    if output == expected:
                         item["coverage"] = "full"
                     elif output and "limit" in event and output == expected[:event["limit"]]:
                         item["coverage"] = "partial"
