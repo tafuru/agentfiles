@@ -244,7 +244,7 @@ class RoutingTests(unittest.TestCase):
                                    (["review"], ["push"]), ([], ["review"]),
                                    (["review", "review"], [])]:
             with self.subTest(required=required, optional=optional), self.assertRaises(ValueError):
-                runner.validate_case({**self.cases[19], "required_steps": required,
+                runner.validate_case({**self.cases[19], "order": [], "required_steps": required,
                                       "optional_steps": optional})
 
     def test_all_milestone_boundaries(self):
@@ -253,3 +253,10 @@ class RoutingTests(unittest.TestCase):
             for step in runner.MILESTONES - set(case["required_steps"] + case["optional_steps"]):
                 with self.subTest(number=n, step=step), self.assertRaisesRegex(ValueError, "Unexpected milestones"):
                     runner.check_plan(case, dict(number=n, skills=skills, steps=[step]))
+
+    def test_direct_plan_requires_matching_integer_number(self):
+        for n, wrong in [(6, 999), (6, 7), (6, "6"), (6, 6.0), (1, True)]:
+            case = self.cases[n]
+            answer = dict(number=wrong, skills=case["first"], steps=case["required_steps"])
+            with self.subTest(number=wrong), self.assertRaisesRegex(ValueError, "answer number"):
+                runner.check_plan(case, answer)

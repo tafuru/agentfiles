@@ -131,7 +131,10 @@ def load_cases(directory=HERE / "cases", skill=None):
 
 
 def check_plan(case, answer):
-    require(set(answer) == {"number", "skills", "steps"}, "Invalid answer fields")
+    require(isinstance(answer, dict) and set(answer) == {"number", "skills", "steps"},
+            "Invalid answer fields")
+    require(type(answer["number"]) is int and answer["number"] == case["number"],
+            f"Expected answer number {case['number']}")
     used = routes(answer["skills"])
     require(used and answer["skills"][0] in case["first"], f"Expected first: {case['first']}")
     required = set(case["required"])
