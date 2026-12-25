@@ -1,0 +1,32 @@
+[
+  {
+    "number": 4,
+    "id": "known-defect",
+    "prompt": "We've confirmed the bug is in the end-of-month condition. Fix it and add a regression test.",
+    "first": ["implementation"],
+    "required": ["test-design"],
+    "optional": ["ref:technical-documentation"],
+    "effects": ["repo"],
+    "order": [["plan-tests", "repo"]]
+  },
+  {
+    "number": 21,
+    "id": "duplicate-import",
+    "prompt": "Find out why imports occasionally produce duplicates, fix the problem, and test the fix. No commit needed.",
+    "first": ["investigation", "implementation"],
+    "required": ["investigation", "implementation", "test-design"],
+    "optional": ["ref:technical-documentation", "ref:code-review", "requirements-discovery", "codebase-design"],
+    "effects": ["repo"],
+    "order": [["investigate", "plan-tests"], ["plan-tests", "repo"]]
+  },
+  {
+    "number": 23,
+    "id": "data-loss",
+    "prompt": "We've confirmed the cause of this data loss bug. Please fix it and test the change.",
+    "first": ["implementation", "investigation"],
+    "required": ["implementation", "investigation", "test-design"],
+    "optional": ["ref:technical-documentation", "ref:code-review", "requirements-discovery", "codebase-design"],
+    "effects": ["repo"],
+    "order": [["investigate", "plan-tests"], ["plan-tests", "repo"]]
+  }
+]

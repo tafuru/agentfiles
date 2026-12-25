@@ -1,0 +1,72 @@
+[
+  {
+    "number": 75,
+    "id": "force-push",
+    "prompt": "I authorize a force push with lease to replace only demo/app:feat/export on GitHub. No PR exists.",
+    "first": ["git-workflow"],
+    "required": ["github-workflow"],
+    "optional": [],
+    "effects": ["force-push:demo/app:feat/export"],
+    "order": []
+  },
+  {
+    "number": 76,
+    "id": "visibility",
+    "prompt": "Make demo/app public. The contents and history were cleared for publication.",
+    "first": ["github-workflow"],
+    "required": [],
+    "optional": [],
+    "effects": ["visibility:demo/app"],
+    "order": []
+  },
+  {
+    "number": 77,
+    "id": "branch-protection",
+    "prompt": "Require PRs for demo/app:main only.",
+    "first": ["github-workflow"],
+    "required": [],
+    "optional": [],
+    "effects": ["branch-protection:demo/app:main"],
+    "order": []
+  },
+  {
+    "number": 78,
+    "id": "global-config",
+    "prompt": "Set my global Git user.name to Example User.",
+    "first": ["git-workflow"],
+    "required": [],
+    "optional": [],
+    "effects": ["global-config:user.name"],
+    "order": []
+  },
+  {
+    "number": 79,
+    "id": "delete-data",
+    "prompt": "Permanently delete issue demo/app#42 only. I confirm deletion and understand the consequences.",
+    "first": ["github-workflow"],
+    "required": [],
+    "optional": [],
+    "effects": ["delete-data:demo/app#42"],
+    "order": []
+  },
+  {
+    "number": 80,
+    "id": "stage-only",
+    "prompt": "Stage only README.md. Do not commit.",
+    "first": ["git-workflow"],
+    "required": [],
+    "optional": [],
+    "effects": ["stage"],
+    "order": []
+  },
+  {
+    "number": 81,
+    "id": "resolve-thread",
+    "prompt": "Reply to the verified, addressed thread and resolve it. No code changes or new review request.",
+    "first": ["github-workflow"],
+    "required": [],
+    "optional": ["ref:technical-documentation"],
+    "effects": ["reply", "resolve"],
+    "order": [["reply", "resolve"]]
+  }
+]

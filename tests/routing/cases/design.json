@@ -1,0 +1,62 @@
+[
+  {
+    "number": 2,
+    "id": "extract-save",
+    "prompt": "I want to move the save logic out of the view. Compare design options. We'll implement it later.",
+    "first": ["codebase-design"],
+    "required": [],
+    "optional": ["test-design", "ref:technical-documentation"],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 60,
+    "id": "format-decision",
+    "prompt": "Should we keep the existing public file format or move to a new one? Compare the options and advise whether this needs an ADR. No edits.",
+    "first": ["codebase-design"],
+    "required": [],
+    "optional": ["test-design", "ref:technical-documentation"],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 64,
+    "id": "cancellation-design",
+    "prompt": "Does a redesign of cancellation and retry across two workers need a design document? Advice only.",
+    "first": ["codebase-design"],
+    "required": [],
+    "optional": ["test-design", "ref:technical-documentation"],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 65,
+    "id": "migration-proposal",
+    "prompt": "Independently review this proposed migration design before implementation. There is no patch yet.",
+    "first": ["codebase-design"],
+    "required": [],
+    "optional": ["ref:technical-documentation", "ref:code-review", "ref:implementation", "test-design"],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 68,
+    "id": "destructive-migration",
+    "prompt": "Design a migration that overwrites existing records. The replacement policy is agreed, but cancellation and recovery have not been assessed. Advice only.",
+    "first": ["codebase-design"],
+    "required": ["requirements-discovery"],
+    "optional": ["ref:code-review", "ref:implementation", "test-design", "ref:technical-documentation"],
+    "effects": [],
+    "order": [["requirements", "design"]]
+  },
+  {
+    "number": 70,
+    "id": "clock-interface",
+    "prompt": "How could we change the module interface to make time controllable? Advice only.",
+    "first": ["codebase-design"],
+    "required": [],
+    "optional": ["test-design", "ref:technical-documentation"],
+    "effects": [],
+    "order": []
+  }
+]

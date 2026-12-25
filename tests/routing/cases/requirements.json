@@ -1,0 +1,22 @@
+[
+  {
+    "number": 1,
+    "id": "settings-requirements",
+    "prompt": "Let's talk through the requirements. When someone switches devices, which settings should carry over? Let's decide one at a time.",
+    "first": ["requirements-discovery"],
+    "required": [],
+    "optional": [],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 15,
+    "id": "draft-issue",
+    "prompt": "Let's agree on the requirements, then draft an issue for a public repository. Stop at the draft.",
+    "first": ["requirements-discovery"],
+    "required": ["github-workflow"],
+    "optional": ["ref:technical-documentation"],
+    "effects": [],
+    "order": [["requirements", "draft-issue"]]
+  }
+]

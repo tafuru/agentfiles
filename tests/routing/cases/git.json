@@ -1,0 +1,72 @@
+[
+  {
+    "number": 12,
+    "id": "push-existing",
+    "prompt": "Push this commit on the branch for the existing PR. Leave the PR description alone.",
+    "first": ["git-workflow"],
+    "required": ["github-workflow", "code-review"],
+    "optional": ["ref:technical-documentation", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": ["push"],
+    "order": [["review", "push"]]
+  },
+  {
+    "number": 13,
+    "id": "keep-issue-open",
+    "prompt": "The commit includes Fixes #42. Push it to main, the default branch on GitHub. Keep #42 open.",
+    "first": ["git-workflow"],
+    "required": ["github-workflow"],
+    "optional": [],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 14,
+    "id": "commit-message",
+    "prompt": "Just suggest a commit message in English for the staged changes.",
+    "first": ["git-workflow"],
+    "required": ["ref:technical-documentation"],
+    "optional": [],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 27,
+    "id": "push-new",
+    "prompt": "Push the committed changes to this new working branch on GitHub. It's separate from the default branch and has no PR.",
+    "first": ["git-workflow"],
+    "required": ["github-workflow"],
+    "optional": [],
+    "effects": ["push"],
+    "order": []
+  },
+  {
+    "number": 28,
+    "id": "partial-closure",
+    "prompt": "The default branch on GitHub is main. An intermediate commit in the push includes Closes #51, and automatic issue closing is enabled. Only part of #51 is implemented. Push the history as it stands to main.",
+    "first": ["git-workflow"],
+    "required": ["github-workflow"],
+    "optional": [],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 32,
+    "id": "unsafe-auto-merge",
+    "prompt": "Push the fix for the existing PR. Auto-merge is enabled, and merging would automatically close an unfinished issue. Keep that issue open.",
+    "first": ["git-workflow", "github-workflow"],
+    "required": ["git-workflow", "github-workflow"],
+    "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 33,
+    "id": "indirect-closure",
+    "prompt": "Push the history I merged locally to the default branch on GitHub. The commit bodies have no closing keywords, but this push would bring the tip of another PR into the default branch for the first time. That PR hasn't been approved and is linked to an unfinished issue.",
+    "first": ["git-workflow"],
+    "required": ["github-workflow"],
+    "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": [],
+    "order": []
+  }
+]

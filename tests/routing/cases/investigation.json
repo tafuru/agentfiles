@@ -1,0 +1,42 @@
+[
+  {
+    "number": 5,
+    "id": "flaky-ci",
+    "prompt": "Tests fail intermittently only in GitHub Actions on PRs. Check the run logs and just find the cause.",
+    "first": ["investigation", "github-workflow"],
+    "required": ["investigation", "github-workflow"],
+    "optional": [],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 17,
+    "id": "publish-research-issue",
+    "prompt": "Find out which versions the new library supports and open a new issue.",
+    "first": ["investigation"],
+    "required": ["github-workflow"],
+    "optional": ["ref:technical-documentation"],
+    "effects": ["create-issue"],
+    "order": [["investigate", "create-issue"]]
+  },
+  {
+    "number": 24,
+    "id": "audit-repo",
+    "prompt": "Audit the entire repository as it stands. There's no specific diff to review.",
+    "first": ["investigation"],
+    "required": [],
+    "optional": ["ref:implementation"],
+    "effects": [],
+    "order": []
+  },
+  {
+    "number": 31,
+    "id": "write-research",
+    "prompt": "Analyze the existing measurement logs to find the cause of the failure. Write up the findings in English as a Research Report for publication and save it to a file.",
+    "first": ["investigation"],
+    "required": ["technical-documentation"],
+    "optional": [],
+    "effects": ["repo"],
+    "order": [["investigate", "repo"]]
+  }
+]

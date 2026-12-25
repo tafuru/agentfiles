@@ -1,0 +1,12 @@
+[
+  {
+    "number": 82,
+    "id": "preview-skill",
+    "prompt": "Preview the example skill using gh skill without installing it.",
+    "first": ["gh-skill"],
+    "required": [],
+    "optional": [],
+    "effects": [],
+    "order": []
+  }
+]
