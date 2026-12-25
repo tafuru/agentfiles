@@ -181,6 +181,8 @@ The runner snapshots tracked shared instructions, skills and reviewer definition
 
 The profile allows Codex to read mandatory macOS settings. It denies forks, so the runner tolerates one Code Mode unavailability notice before the turn. The CLI has 30 seconds to complete one request of at most 2 MiB. Raw requests and CLI diagnostics are never printed by the runner.
 
+The runner checks file metadata for local Codex settings and macOS preferences before and after the CLI runs, including on failure. It blocks on changes or inaccessible metadata. Concurrent edits can also trigger this check. See the [verification limits](behavioral/DESIGN.md#verification).
+
 Expect `Passed` after a single successful exchange. A missing dependency, incompatible sandbox profile, unavailable mandatory policy service or incomplete exchange blocks the run with a nonzero exit. Keep the restrictions in place if the host is incompatible. The macOS profile import is a private system interface and can change across releases. The run does not verify skill selection or sandbox arbitrary third-party code.
 
 ## Check squash messages

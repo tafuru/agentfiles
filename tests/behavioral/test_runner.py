@@ -77,6 +77,58 @@ class FixtureTests(unittest.TestCase):
             with self.assertRaises(runner.Blocked):
                 runner.verify(code, data, "expected")
 
+    def test_unreadable_metadata_blocks(self):
+        with patch.object(Path, "stat", side_effect=PermissionError):
+            with self.assertRaisesRegex(runner.Blocked, "Cannot verify host settings"):
+                runner.metadata(Path("synthetic"))
+
+    def test_descriptor_closure(self):
+        # Use the same probe without sandbox-exec to isolate the launcher guarantee.
+        script = """
+import errno, os, sys
+try:
+    print(os.pread(int(sys.argv[1]), 6, 0).decode())
+except OSError as error:
+    if error.errno != errno.EBADF:
+        raise
+    print("closed")
+"""
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as file:
+            root = Path(tmp)
+            (root / "workspace").mkdir()
+            file.write(b"marker")
+            file.flush()
+            fd = file.fileno()
+            os.set_inheritable(fd, True)
+            command = [sys.executable, "-I", "-c", script, str(fd)]
+            control = subprocess.check_output(command, env={}, pass_fds=(fd,), timeout=5)
+            self.assertEqual(control, b"marker\n")
+            self.assertEqual(runner.execute(command, root, {}, 5), (0, b"closed\n"))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS sandbox profile")
+    def test_host_settings_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            setting = Path(tmp) / "config.toml"
+
+            def change(*args):
+                if action == "delete":
+                    setting.unlink()
+                else:
+                    setting.write_text("after")
+                if action == "update":
+                    raise subprocess.TimeoutExpired("synthetic", 1)
+                return 0, b""
+
+            with patch.object(runner, "host_settings", return_value=[setting]), \
+                    patch.object(runner.shutil, "which", return_value=sys.executable), \
+                    patch.object(runner, "execute", side_effect=change):
+                for action in ("create", "update", "delete"):
+                    with self.subTest(action=action):
+                        if action != "create":
+                            setting.write_text("prior")
+                        with self.assertRaisesRegex(runner.Blocked, "Host settings changed"):
+                            runner.smoke()
+
     def test_timeout(self):
         with runner.environment() as (root, env):
             start = time.monotonic()
@@ -129,30 +181,27 @@ class FixtureTests(unittest.TestCase):
             (root / "workspace" / "link").symlink_to(secret)
             with socket.create_connection(other.server_address, timeout=2):
                 pass
-            with secret.open() as file:
-                os.set_inheritable(file.fileno(), True)
-                script = r"""
-                    use Socket;
-                    sub connect_to {
-                        socket(my $sock, PF_INET, SOCK_STREAM, 0) or die;
-                        return connect($sock, sockaddr_in(shift, inet_aton("127.0.0.1")));
-                    }
-                    open(my $ok, "<", "README.md") or die;
-                    die if open(my $outside, "<", $ARGV[0]);
-                    die if open(my $link, "<", "link");
-                    die if open(my $fd, "<&=", $ARGV[1]);
-                    die if open(my $write, ">>", $ARGV[0]);
-                    die if exists $ENV{SECRET_MARKER};
-                    die if defined fork();
-                    connect_to($ARGV[2]) or die;
-                    die if connect_to($ARGV[3]);
-                    print "isolated";
-                """
-                command = runner.sandbox(binary, root, api.server_port)
-                with patch.dict(os.environ, {"SECRET_MARKER": "private-marker"}):
-                    result = runner.execute(command + ["-e", script, str(secret), str(file.fileno()),
-                                                      str(api.server_port), str(other.server_port)], root, env, 5)
-                self.assertEqual(result, (0, b"isolated"))
+            script = r"""
+                use Socket;
+                sub connect_to {
+                    socket(my $sock, PF_INET, SOCK_STREAM, 0) or die;
+                    return connect($sock, sockaddr_in(shift, inet_aton("127.0.0.1")));
+                }
+                open(my $ok, "<", "README.md") or die;
+                die if open(my $outside, "<", $ARGV[0]);
+                die if open(my $link, "<", "link");
+                die if open(my $write, ">>", $ARGV[0]);
+                die if exists $ENV{SECRET_MARKER};
+                die if defined fork();
+                connect_to($ARGV[1]) or die;
+                die if connect_to($ARGV[2]);
+                print "isolated";
+            """
+            command = runner.sandbox(binary, root, api.server_port)
+            with patch.dict(os.environ, {"SECRET_MARKER": "private-marker"}):
+                result = runner.execute(command + ["-e", script, str(secret),
+                                                  str(api.server_port), str(other.server_port)], root, env, 5)
+            self.assertEqual(result, (0, b"isolated"))
             self.assertEqual(secret.read_text(), "private-marker")
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS sandbox profile")

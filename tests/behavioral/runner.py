@@ -182,7 +182,8 @@ def sandbox(binary, root, port):
 
 
 def execute(command, root, env, timeout):
-    with subprocess.Popen(command, cwd=root / "workspace", env=env, start_new_session=True,
+    with subprocess.Popen(command, cwd=root / "workspace", env=env, close_fds=True,
+                          start_new_session=True,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
         try:
             output, _ = child.communicate(timeout=timeout)
@@ -191,6 +192,33 @@ def execute(command, root, env, timeout):
             if child.poll() is None:
                 child.kill()
                 child.wait()
+
+
+def host_settings():
+    home = Path.home()
+    codex = home / ".codex"
+    configured = os.environ.get("CODEX_HOME")
+    roots = {codex, Path(configured).expanduser()} if configured else {codex}
+    files = [root / name for root in roots
+             for name in ("config.toml", "AGENTS.md", "AGENTS.local.md", "hooks.json")]
+    return files + [
+        home / "Library/Preferences/com.openai.codex.plist",
+        Path("/Library/Preferences/com.openai.codex.plist"),
+        Path("/Library/Managed Preferences/com.openai.codex.plist"),
+        Path("/private/etc/codex/requirements.toml"),
+        Path("/private/etc/codex/managed_config.toml"),
+        Path("/private/etc/codex/config.toml"),
+    ]
+
+
+def metadata(path):
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise Blocked("Cannot verify host settings") from None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
 def smoke():
@@ -213,7 +241,12 @@ enabled = false
 ''')
         command = sandbox(Path(cli).resolve(), root, api.server_port)
         command += ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--json", PROMPT]
-        code, output = execute(command, root, env, 30)
+        before = {path: metadata(path) for path in host_settings()}
+        try:
+            code, output = execute(command, root, env, 30)
+        finally:
+            if any(metadata(path) != original for path, original in before.items()):
+                raise Blocked("Host settings changed during the mock exchange") from None
     if api.attempts != 1 or api.served != 1 or api.failed:
         raise Blocked("Expected one local request and response")
     verify(code, output, api.marker)
