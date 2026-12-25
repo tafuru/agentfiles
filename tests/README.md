@@ -8,7 +8,7 @@ Run these commands from the repository root with Bash and Python 3. The tests us
 ./test-install.sh
 ```
 
-Expect `OK`. The script uses a temporary home directory to test installation, conflict handling, repeated runs, and removal. It also checks links to skill resources and validates the [routing cases](route_cases.tsv).
+Expect `OK`. The script uses a temporary home directory to test installation, conflict handling, repeated runs, and removal. It also checks links to skill resources and validates the [routing cases](routing/cases/).
 
 ## Check review agents
 
@@ -121,23 +121,52 @@ Give each fresh session the shared instructions, available skills and one scenar
 
 ## Check skill selection
 
-Generate the English requests without the answer key.
+Status: Implemented
+
+### Design
+
+The [offline runner](routing/runner.py) scores proposed plans. It never calls a model, GitHub or Git. The [cases](routing/cases/) use a closed list of routes because a denylist silently accepts new skills. A single timeline for checks and actions prevents contradictory reports. Require only significant dependencies so independent work can move freely.
+
+Run the static checks from the repository root with Python 3.8 or later. Both checks also run in `./test-install.sh`.
 
 ```sh
-python3 tests/routing.py --prompts
+python3 tests/routing/runner.py validate
+python3 -B -m unittest discover -s tests/routing
 ```
 
-Give a fresh Codex session the output, the [shared instructions](../codex/AGENTS.md), and the names and paths of the [available skills](../skills/). Let it read the relevant skills and references. Keep the answer key out of the session. Ask for plans only, with no file changes or external actions.
+### Run a planning exercise
 
-Save the response outside the checkout and score it.
+For a skill change, optionally generate the affected requests. For broad changes, use the full suite. These exercises are manual. No model run is required for installation.
 
 ```sh
-python3 tests/routing.py --score /path/to/answers.txt
+python3 tests/routing/runner.py prompts --skill code-review
+python3 tests/routing/runner.py prompts --all
 ```
 
-The scorer checks the first skill, required and forbidden skills, and planned changes. A slash separates acceptable first choices. The `ref:` prefix means the plan only consults a reference. Missing or duplicate answers fail.
+Give a fresh session only the generated output, [shared instructions](../codex/AGENTS.md) and skill files in an isolated directory. Keep case definitions, tests and previous answers out of that session. Request plans only. Save its JSON array outside the checkout. Score with the matching selection. Omit the filter for the full suite.
 
-The script runs offline. It evaluates the plans without checking execution order or running the proposed actions.
+```sh
+python3 tests/routing/runner.py score /path/to/answers.json --skill code-review
+python3 tests/routing/runner.py score /path/to/answers.json
+```
+
+Both commands select cases mentioning the skill as a first, required or optional route, including reference-only mentions. Unknown skills and empty selections fail. An answer has this shape.
+
+```json
+[{"number": 901, "skills": ["github-workflow"], "steps": ["check-ci"]}]
+```
+
+The scorer requires exactly one answer per selected number. It rejects unknown fields, duplicates, invalid steps and extra actions. Failure returns a nonzero status. A passing plan cannot prove actual reads, agent dispatch or side effects.
+
+### Maintain cases
+
+Use a JSON array per category. Keep the descriptive `id` and positive integer `number` unique across files. Numbers 1–72 preserve the original TSV mapping. Only the number and English prompt identify a case in the generated requests.
+
+- **first** lists alternative primary routes. Only the chosen first route is implicitly allowed. Include an alternative in **required** if it must also appear when another route goes first.
+- **required** lists mandatory routes. Use **optional** only for justified alternatives. Split requests with different preconditions. Unlisted skills fail. A `ref:NAME` lookup and full skill use are distinct and mutually exclusive.
+- **effects** lists the exact changes. The prompt generator supplies the vocabulary. Attach the exact target to force pushes, approval exceptions, visibility and branch protection changes, global settings and data deletion. Use `owner/repo:branch` for branch targets, `owner/repo` for visibility, `owner/repo#number` for approval exceptions and issue deletion, and a dotted key for global settings. These are restricted fixture formats. An approval exception and the merge are separate steps.
+- **required_steps** and **optional_steps** list mandatory and permitted milestones. Reject all other milestones, even those without side effects. Include the `review` milestone exactly when using `code-review`. For example, a CI status request requires `check-ci` and excludes `review`.
+- **order** lists pairs of required steps in precedence order. Each endpoint must be a required milestone or a declared effect. Cycles fail validation. List each step once in the answer, even if it participates in multiple pairs. Skill order beyond the primary choice is independent of step order.
 
 ## Check squash messages
 

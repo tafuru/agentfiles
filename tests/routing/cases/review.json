@@ -1,0 +1,62 @@
+[
+  {
+    "number": 7,
+    "id": "check-pr",
+    "prompt": "Check PR #12.",
+    "first": ["code-review"],
+    "required": [],
+    "optional": ["ref:technical-documentation", "github-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": [],
+    "required_steps": ["review"],
+    "optional_steps": ["check-ci"],
+    "order": []
+  },
+  {
+    "number": 8,
+    "id": "review-diff",
+    "prompt": "Review the diff for PR #12. Don't post anything.",
+    "first": ["code-review"],
+    "required": [],
+    "optional": ["ref:technical-documentation", "github-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": [],
+    "required_steps": ["review"],
+    "optional_steps": ["check-ci"],
+    "order": []
+  },
+  {
+    "number": 10,
+    "id": "resubmit-typo",
+    "prompt": "Fix only the typo in the README flagged in the PR review. Push the fix to the same PR and resubmit it.",
+    "first": ["github-workflow", "technical-documentation"],
+    "required": ["technical-documentation", "git-workflow", "code-review", "github-workflow"],
+    "optional": ["ref:implementation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": ["repo", "commit", "push"],
+    "required_steps": ["review"],
+    "optional_steps": ["check-ci"],
+    "order": [["repo", "review"], ["review", "push"], ["repo", "commit"], ["commit", "push"]]
+  },
+  {
+    "number": 26,
+    "id": "local-typo",
+    "prompt": "Fix just the README typo flagged in review. Keep the change local and don't send anything.",
+    "first": ["github-workflow", "technical-documentation"],
+    "required": ["technical-documentation", "code-review"],
+    "optional": ["ref:implementation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": ["repo"],
+    "required_steps": ["review"],
+    "optional_steps": [],
+    "order": [["repo", "review"]]
+  },
+  {
+    "number": 67,
+    "id": "review-against-design",
+    "prompt": "Review this implementation diff against the accepted design. No edits or publication.",
+    "first": ["code-review"],
+    "required": [],
+    "optional": ["ref:technical-documentation", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
+    "effects": [],
+    "required_steps": ["review"],
+    "optional_steps": [],
+    "order": []
+  }
+]

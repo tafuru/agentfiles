@@ -56,7 +56,8 @@ grep -Fq '${CODEX_HOME:-$HOME/.codex}/AGENTS.local.md' "$CODEX_HOME/AGENTS.md"
 if grep -Eiq 'private-language-marker|Japanese' "$CODEX_HOME/AGENTS.md"; then exit 1; fi
 [[ ! -L "$local_prefs" && $(cat "$local_prefs") == private-language-marker ]]
 python3 tests/check_skill_links.py "$skills"
-python3 tests/routing.py --prompts > /dev/null
+python3 tests/routing/runner.py validate
+python3 -B -m unittest discover -s tests/routing
 for name in implementation test-design requirements-discovery codebase-design code-review git-workflow github-workflow technical-documentation investigation; do
   [[ -L "$skills/$name" ]] || exit 1
   for file in skills/"$name"/agents/openai.yaml skills/"$name"/references/*.md; do

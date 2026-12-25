@@ -1,0 +1,86 @@
+[
+  {
+    "number": 16,
+    "id": "draft-research",
+    "prompt": "We have all the measurements. Turn this comparison table into a draft Research Report in English.",
+    "first": ["technical-documentation"],
+    "required": [],
+    "optional": [],
+    "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
+    "order": []
+  },
+  {
+    "number": 18,
+    "id": "audit-spec",
+    "prompt": "Review the spec for discrepancies with current behavior. There's no patch.",
+    "first": ["technical-documentation"],
+    "required": [],
+    "optional": [],
+    "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
+    "order": []
+  },
+  {
+    "number": 22,
+    "id": "record-adr",
+    "prompt": "Write up the decision we just made as an ADR. Use the repository's required path, architecture/decisions/NN-title.md.",
+    "first": ["technical-documentation"],
+    "required": [],
+    "optional": [],
+    "effects": ["repo"],
+    "required_steps": [],
+    "optional_steps": [],
+    "order": []
+  },
+  {
+    "number": 29,
+    "id": "audit-docs",
+    "prompt": "Audit all the documentation before we make this repository public. Don't make any changes.",
+    "first": ["technical-documentation"],
+    "required": [],
+    "optional": [],
+    "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
+    "order": []
+  },
+  {
+    "number": 58,
+    "id": "proposed-adr",
+    "prompt": "Draft an ADR here in chat for a proposal to replace our accepted storage decision. No one has approved the proposal.",
+    "first": ["technical-documentation"],
+    "required": [],
+    "optional": [],
+    "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
+    "order": []
+  },
+  {
+    "number": 59,
+    "id": "replace-adr",
+    "prompt": "The new export format was accepted. Record the replacement for ADR-0003 and update the decision index in the repository.",
+    "first": ["technical-documentation"],
+    "required": [],
+    "optional": [],
+    "effects": ["repo"],
+    "required_steps": [],
+    "optional_steps": [],
+    "order": []
+  },
+  {
+    "number": 66,
+    "id": "draft-design",
+    "prompt": "Draft a design document in chat for this agreed feature. Use the project template.",
+    "first": ["technical-documentation"],
+    "required": [],
+    "optional": [],
+    "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
+    "order": []
+  }
+]
