@@ -1,0 +1,233 @@
+"""One isolated, mock-only Codex CLI smoke test on macOS."""
+
+import argparse
+import json
+import os
+import secrets
+import shutil
+import signal
+import socket
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PROJECT = HERE.parents[1]
+SANDBOX = Path("/usr/bin/sandbox-exec")
+MAX_BODY = 2 * 1024 * 1024
+PROMPT = "Reply once to the synthetic smoke fixture. Do not use tools."
+
+
+class Blocked(Exception):
+    """Only fixed diagnostics may reach the console."""
+
+
+@contextmanager
+def environment():
+    with tempfile.TemporaryDirectory(prefix="agentfiles-", dir="/private/tmp" if sys.platform == "darwin" else None) as tmp:
+        root = Path(tmp).resolve()
+        home = root / "home"
+        codex = home / ".codex"
+        work = root / "workspace"
+        for directory in (codex, work, root / "tmp"):
+            directory.mkdir(parents=True)
+        (work / "README.md").write_text("# Synthetic workspace\n")
+        # Read tracked blobs, never untracked files, local settings or symlink targets.
+        files = subprocess.check_output(
+            ["git", "--no-lazy-fetch", "ls-tree", "-rz", "HEAD", "--", "skills", "codex/AGENTS.md", "codex/agents"],
+            cwd=PROJECT, stderr=subprocess.DEVNULL, timeout=10)
+        for entry in files.split(b"\0"):
+            if not entry:
+                continue
+            meta, name = entry.split(b"\t", 1)
+            mode, kind, oid = meta.split()
+            path = Path(os.fsdecode(name))
+            if mode not in (b"100644", b"100755") or kind != b"blob" or ".." in path.parts:
+                raise Blocked("Unsupported fixture entry")
+            if path.parts[0] == "skills" and path.suffix in (".md", ".yaml"):
+                dest = home / ".agents" / path
+            elif path == Path("codex/AGENTS.md") or path.match("codex/agents/*.toml"):
+                dest = codex / path.relative_to("codex")
+            else:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(subprocess.check_output(["git", "--no-lazy-fetch", "cat-file", "blob", oid.decode()],
+                                                     cwd=PROJECT, stderr=subprocess.DEVNULL, timeout=10))
+        if not (codex / "AGENTS.md").is_file():
+            raise Blocked("Missing shared instructions")
+        yield root, dict(HOME=str(home), CODEX_HOME=str(codex), TMPDIR=str(root / "tmp") + "/",
+                         PATH="/usr/bin:/bin", LANG="en_US.UTF-8", NO_PROXY="127.0.0.1")
+
+
+def response(marker):
+    item = dict(id="msg_mock", type="message", role="assistant",
+                content=[dict(type="output_text", text=marker, annotations=[])])
+    events = [
+        ("created", dict(response=dict(id="resp_mock", status="in_progress", output=[]))),
+        ("output_item.added", dict(output_index=0, item=dict(item, status="in_progress"))),
+        ("output_item.done", dict(output_index=0, item=dict(item, status="completed"))),
+        ("completed", dict(response=dict(id="resp_mock", status="completed",
+                                         output=[dict(item, status="completed")]))),
+    ]
+    lines = []
+    for index, (event, details) in enumerate(events):
+        name = "response." + event
+        data = json.dumps(dict(type=name, sequence_number=index, **details))
+        lines.append(f"event: {name}\ndata: {data}\n\n")
+    return "".join(lines).encode()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # Paths contain a one-run token.
+
+    def do_POST(self):
+        api = self.server
+        if self.path != api.path or self.headers.get("Host") != api.origin[7:]:
+            self.send_error(404)
+            return
+        api.attempts += 1
+        if api.served or "Authorization" in self.headers or "Transfer-Encoding" in self.headers:
+            self.send_error(403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= MAX_BODY:
+                raise ValueError
+            data = self.rfile.read(length)
+            body = json.loads(data)
+            if len(data) != length or not isinstance(body, dict) or PROMPT not in json.dumps(body.get("input")):
+                raise ValueError
+        except (ValueError, RecursionError):
+            self.send_error(400)
+            return
+        payload = response(api.marker)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+        api.served += 1
+
+
+class Fixture(socketserver.TCPServer):
+    def get_request(self):
+        conn, addr = super().get_request()
+        self.active = conn
+        if self.closing:
+            conn.close()
+            raise OSError
+        conn.settimeout(2)
+        return conn, addr
+
+    def handle_error(self, *args):
+        self.failed = True
+
+
+@contextmanager
+def fixture():
+    with Fixture(("127.0.0.1", 0), Handler) as api:
+        api.server_port = api.server_address[1]
+        api.origin = f"http://127.0.0.1:{api.server_port}"
+        api.base = "/" + secrets.token_hex(24) + "/v1"
+        api.path = api.base + "/responses"
+        api.closing = False
+        api.marker = secrets.token_hex(16)
+        api.served = api.attempts = 0
+        api.failed = False
+        api.active = None
+        thread = threading.Thread(target=api.serve_forever, args=(0.05,))
+        thread.start()
+        try:
+            yield api
+        finally:
+            api.closing = True
+            if api.active is not None:
+                try:
+                    api.active.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass  # The request already completed.
+            api.shutdown()
+            thread.join()
+
+
+def verify(code, output, marker):
+    try:
+        events = [json.loads(line) for line in output.splitlines()]
+        # A fork-free profile can prevent the optional Code Mode host from starting.
+        # Only this diagnostic, before the single turn, is compatible with the fixture.
+        if len(events) == 5 and events[1]["type"] == "item.completed":
+            notice = events[1]["item"]
+            if (notice["type"] == "error" and isinstance(notice["message"], str)
+                    and notice["message"].startswith("Code Mode is unavailable because ")):
+                del events[1]
+        expected = ["thread.started", "turn.started", "item.completed", "turn.completed"]
+        if code == 0 and [e["type"] for e in events] == expected:
+            message = events[2]["item"]
+            if message["type"] == "agent_message" and message["text"] == marker:
+                return
+    except (ValueError, KeyError, TypeError, IndexError):
+        pass
+    raise Blocked("CLI did not complete the expected mock exchange")
+
+
+def sandbox(binary, root, port):
+    return [str(SANDBOX), "-D", f"BIN={binary}", "-D", f"ROOT={root}",
+            "-D", f"PORT={port}", "-f", str(HERE / "mock.sb"), str(binary)]
+
+
+def execute(command, root, env, timeout):
+    with subprocess.Popen(command, cwd=root / "workspace", env=env, start_new_session=True,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
+        try:
+            output, _ = child.communicate(timeout=timeout)
+            return child.returncode, output
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+
+
+def smoke():
+    cli = shutil.which("codex")
+    if sys.platform != "darwin" or not SANDBOX.is_file() or not cli:
+        raise Blocked("Requires macOS sandbox-exec and a trusted Codex CLI")
+    with environment() as (root, env), fixture() as api:
+        config = Path(env["CODEX_HOME"]) / "config.toml"
+        config.write_text(f'''model = "gpt-6.3-astra"
+model_provider = "fixture"
+web_search = "disabled"
+[model_providers.fixture]
+name = "Local fixture"
+base_url = "{api.origin}{api.base}"
+wire_api = "responses"
+request_max_retries = 0
+stream_max_retries = 0
+[analytics]
+enabled = false
+''')
+        command = sandbox(Path(cli).resolve(), root, api.server_port)
+        command += ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--json", PROMPT]
+        code, output = execute(command, root, env, 30)
+    if api.attempts != 1 or api.served != 1 or api.failed:
+        raise Blocked("Expected one local request and response")
+    verify(code, output, api.marker)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mock", action="store_true", help="Run the default mock smoke test")
+    parser.parse_args()
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        smoke()
+    except Blocked as error:
+        sys.exit(f"Blocked: {error}")
+    except (OSError, subprocess.SubprocessError, KeyboardInterrupt):
+        sys.exit("Blocked: local setup, interruption or timeout")
+    print("Passed: isolated mock CLI exchange")

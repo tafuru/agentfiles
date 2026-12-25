@@ -168,6 +168,21 @@ Use a JSON array per category. Keep the descriptive `id` and positive integer `n
 - **required_steps** and **optional_steps** list mandatory and permitted milestones. Reject all other milestones, even those without side effects. Include the `review` milestone exactly when using `code-review`. For example, a CI status request requires `check-ci` and excludes `review`.
 - **order** lists pairs of required steps in precedence order. Each endpoint must be a required milestone or a declared effect. Cycles fail validation. List each step once in the answer, even if it participates in multiple pairs. Skill order beyond the primary choice is independent of step order.
 
+## Exercise the mock CLI
+
+The [behavioral design](behavioral/DESIGN.md) covers the isolation boundary and planned observation stages. This manual smoke test requires macOS, a trusted native Codex CLI on PATH, Git with `--no-lazy-fetch`, Python 3 and the system `sandbox-exec` utility. Run from a trusted local checkout. Tests use the system Perl 5.34 interpreter as an isolation probe. No API key, account or live model is required.
+
+```sh
+python3 -B -m unittest discover -s tests/behavioral
+python3 -B tests/behavioral/runner.py --mock
+```
+
+The runner snapshots tracked shared instructions, skills and reviewer definitions from HEAD. Uncommitted changes are excluded. The CLI starts in a disposable workspace with an empty credential environment. Only a local mock exchange is supported. Omitting `--mock` runs the same check. No GitHub access or live fallback is configured.
+
+The profile allows Codex to read mandatory macOS settings. It denies forks, so the runner tolerates one Code Mode unavailability notice before the turn. The CLI has 30 seconds to complete one request of at most 2 MiB. Raw requests and CLI diagnostics are never printed by the runner.
+
+Expect `Passed` after a single successful exchange. A missing dependency, incompatible sandbox profile, unavailable mandatory policy service or incomplete exchange blocks the run with a nonzero exit. Keep the restrictions in place if the host is incompatible. The macOS profile import is a private system interface and can change across releases. The run does not verify skill selection or sandbox arbitrary third-party code.
+
 ## Check squash messages
 
 Ask for previews only. Use the title `fix(sync): retry failed uploads` and the Summary “Retry interrupted uploads once.” Include `Refs #8` outside the Summary.
