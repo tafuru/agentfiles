@@ -185,6 +185,16 @@ The runner checks file metadata for local Codex settings and macOS preferences b
 
 Expect `Passed` after a single successful exchange. A missing dependency, incompatible sandbox profile, unavailable mandatory policy service or incomplete exchange blocks the run with a nonzero exit. Keep the restrictions in place if the host is incompatible. The macOS profile import is a private system interface and can change across releases. The run does not verify skill selection or sandbox arbitrary third-party code.
 
+### Save observations from a mock run
+
+Run `python3 -B tests/behavioral/runner.py --mock --observe` to save a private snapshot of one verified exchange. The default smoke run saves nothing. The runner limits each CLI process to 2 MiB of stdout and probes its version inside the same isolation boundary. It prints the results directory under `/private/tmp` only after publication. The OS may clean up temporary files. Remove the printed directory when finished.
+
+- `metadata.json` contains schema version 1, a random run ID, the checkout revision, CLI version, mock mode and elapsed CLI milliseconds.
+- `capabilities.json` describes the sources and fields observed in this run. Missing evidence does not establish that an action never happened.
+- `events.jsonl` contains one record per operation with source-local sequence numbers. File order does not imply causality between agents.
+
+The native smoke prompt exercises a single turn without tools. Expect CLI lifecycle and message events plus any reported token counts. Hook and session inputs are synthetic only. The runner never opens existing sessions or installs hooks. See the [observation contract](behavioral/DESIGN.md#observation-contract-v1-accepted) for limits.
+
 ## Check squash messages
 
 Ask for previews only. Use the title `fix(sync): retry failed uploads` and the Summary “Retry interrupted uploads once.” Include `Refs #8` outside the Summary.

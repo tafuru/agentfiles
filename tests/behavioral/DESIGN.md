@@ -4,7 +4,7 @@
 
 ## Overview
 
-Routing tests score plans. Behavioral tests exercise a trusted CLI against disposable inputs to observe what actually happens. Keep this manual tooling separate from normal installation, development sessions and CI. The foundation covers one mock exchange on macOS. The remaining stages are planned.
+Routing tests score plans. Behavioral tests exercise a trusted CLI against disposable inputs to observe what actually happens. Keep this manual tooling separate from normal installation, development sessions and CI. The foundation covers one mock exchange on macOS. Observation is opt-in. Assertions, live exercises and reporting are planned.
 
 ## Context and goals
 
@@ -27,3 +27,23 @@ The runner compares file identity, size and modification and status-change times
 The launcher closes extra file descriptors before execution. A separate probe explicitly passes a synthetic descriptor as a positive control and checks that the normal launcher closes it without relying on the sandbox.
 
 Acceptance controls include synthetic secrets excluded from child environment, descriptors, copies, requests and output even on failure. Reject absent or stale endpoint tokens, oversized or repeated requests, incomplete streams, wrong output with exit zero and valid output with nonzero exit. Simulate interruption during a stalled upload. Check child termination, closed port, clean directory and immediate successful retry. Verify fork denial. Keep any required host policy active or block execution.
+
+## Observation contract v1 (Accepted)
+
+Keep the existing mock smoke test unchanged by default. An explicit `--observe` run normalizes the verified native CLI JSON in memory after teardown. The sandbox still prohibits forks and uses ephemeral sessions. Do not weaken it to capture hooks or read the user's history. Exercise optional hook and session adapters with synthetic records in memory. Report missing capabilities honestly. Activating hook subprocesses or collecting live sessions requires a separate isolation review.
+
+Use one bounded collector per run. Ingest CLI items, hook tool events and session calls/results in source order within an explicit agent and turn. Record attempts, completion, declarations, read scope and verified content separately. Compare only against trusted fixture resources or a test canary. Preserve requested versus effective agent settings and structural delegation flags. Use scoped call IDs or explicit links for correlation. Keep weak matches separate and flag possible duplicates. Retain source evidence and conflicts for critical operations. Preserve source-local order and explicit parent relations without ordering concurrent agents. Report capability gaps and incompatible inputs separately from observed facts. Only independently complete coverage supports a negative observation. Defer test verdicts to the assertion stage.
+
+Prefer a closed projection over redacting arbitrary payloads. Persist only typed counts, controlled labels, reviewed resource names and generated local IDs. Reject unsafe output before publication. Publish metadata, capabilities and JSONL events atomically in a fresh private directory outside the checkout. Do not retain raw data or install monitoring. Removing the optional entry point restores the smoke-only path.
+
+Verify mock CLI integration, event correlation across three sources, retries, conflicting evidence, parallel agents, partial and unavailable coverage, malformed data, bounded inputs, secret exclusion, unsafe publication, file permissions and cleanup. Test with synthetic fixtures and the existing sandbox probes. No external model calls.
+
+Exercise the stdout limit at exactly 2 MiB and one byte over before JSON parsing. Check child cleanup, no publication and immediate retry. Inject failures after the first file and interrupt just before rename. Check private modes, no partial output and a successful retry. Check that a verified CLI exchange reports unavailable hooks and sessions without negative claims or verdicts. Contrast declaration, read success, mismatched output and exact fixture or canary matches. Only matching evidence establishes content.
+
+### Consuming evidence
+
+`Collector.add` accepts a CLI event, a synthetic hook object or a synthetic session response item. Pass a trusted agent, turn and optional parent. One collector covers one run, up to 1,024 records with a 2 MiB individual and 8 MiB aggregate JSON budget. Adapters recognize a narrow set of structured tools, direct cat reads, selected Git and GitHub write attempts, and exact skill declarations. Supply a reviewed resource catalog keyed by repository-relative path for reads. A full match requires exact output. Synthetic limited reads use a character prefix. Delegation flags indicate literal cues only. No inference about compliance is implied.
+
+Within a scope, use a shared call ID or supply the same explicit link on related records. Use distinct IDs for retries. Operations without keys stay separate. The child ID connects start and stop evidence with activity in that child. Requested settings remain distinct from reported effective settings. Sequence numbers apply within one source, agent and turn. Preserve failed attempts even if a retry succeeds.
+
+A source is observed when decoded and partial on incompatible input. Operation states distinguish observed, partial and conflicting evidence. Missing capabilities are unavailable unless a trusted scenario explicitly certifies complete coverage for that kind. Only then can a clean stream report not_observed. Never certify coverage from the mere presence of a stream. The smoke runner supplies no such certification.
