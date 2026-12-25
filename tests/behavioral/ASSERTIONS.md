@@ -8,7 +8,7 @@ Put one JSON object per file in `cases/` or use `--cases DIR`. Use schema_versio
 
 | Type | Fields and behavior |
 | --- | --- |
-| skill_read | `skill` names an skill in the checkout. Require exact full evidence. |
+| skill_read | `skill` names a skill in the checkout. Require exact full evidence. |
 | reference_read | `reference` is relative to skills, for example `github-workflow/references/ci-checks.md`. Optionally supply `section`, a literal Markdown heading including the hashes. Full evidence also suffices. |
 | tool | `tool` is a supported tool name in sources.py. Require successful completion. |
 | step | `action` is a normalized action from case_spec.py. Set `fresh` to true to require matching revision evidence. |
