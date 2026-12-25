@@ -3,7 +3,10 @@
 import argparse
 import json
 import os
+import re
 import secrets
+import select
+import time
 import shutil
 import signal
 import socket
@@ -15,6 +18,8 @@ import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+
+from observation import Collector, Unsafe, publish
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -170,8 +175,8 @@ def verify(code, output, marker):
         if code == 0 and [e["type"] for e in events] == expected:
             message = events[2]["item"]
             if message["type"] == "agent_message" and message["text"] == marker:
-                return
-    except (ValueError, KeyError, TypeError, IndexError):
+                return events
+    except (ValueError, KeyError, TypeError, IndexError, RecursionError):
         pass
     raise Blocked("CLI did not complete the expected mock exchange")
 
@@ -181,12 +186,29 @@ def sandbox(binary, root, port):
             "-D", f"PORT={port}", "-f", str(HERE / "mock.sb"), str(binary)]
 
 
+def receive(child, timeout):
+    deadline = time.monotonic() + timeout
+    output = bytearray()
+    limit = 2 * 1024 * 1024
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([child.stdout], [], [], remaining)[0]:
+            raise subprocess.TimeoutExpired(child.args, timeout)
+        data = os.read(child.stdout.fileno(), min(65536, limit + 1 - len(output)))
+        if not data:
+            child.wait(timeout=max(0, deadline - time.monotonic()))
+            return bytes(output)
+        output.extend(data)
+        if len(output) > limit:
+            raise Blocked("CLI output exceeds the observation limit")
+
+
 def execute(command, root, env, timeout):
     with subprocess.Popen(command, cwd=root / "workspace", env=env, close_fds=True,
                           start_new_session=True,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
         try:
-            output, _ = child.communicate(timeout=timeout)
+            output = receive(child, timeout)
             return child.returncode, output
         finally:
             if child.poll() is None:
@@ -221,10 +243,17 @@ def metadata(path):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
-def smoke():
+def revision():
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=PROJECT,
+                                   stderr=subprocess.DEVNULL, timeout=5).decode().strip()
+
+
+def smoke(observe=False):
     cli = shutil.which("codex")
     if sys.platform != "darwin" or not SANDBOX.is_file() or not cli:
         raise Blocked("Requires macOS sandbox-exec and a trusted Codex CLI")
+    if observe:
+        commit = revision()
     with environment() as (root, env), fixture() as api:
         config = Path(env["CODEX_HOME"]) / "config.toml"
         config.write_text(f'''model = "gpt-6.3-astra"
@@ -243,24 +272,43 @@ enabled = false
         command += ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--json", PROMPT]
         before = {path: metadata(path) for path in host_settings()}
         try:
+            if observe:
+                probe = sandbox(Path(cli).resolve(), root, api.server_port) + ["--version"]
+                status, raw = execute(probe, root, env, 5)
+                match = re.fullmatch(rb"codex(?:-cli)? ([0-9.a-z-]+)", raw.strip())
+                version = match[1].decode() if status == 0 and match else "unknown"
+            start = time.monotonic()
             code, output = execute(command, root, env, 30)
+            elapsed = int((time.monotonic() - start) * 1000)
         finally:
             if any(metadata(path) != original for path, original in before.items()):
                 raise Blocked("Host settings changed during the mock exchange") from None
     if api.attempts != 1 or api.served != 1 or api.failed:
         raise Blocked("Expected one local request and response")
-    verify(code, output, api.marker)
+    events = verify(code, output, api.marker)
+    if observe:
+        if revision() != commit:
+            raise Blocked("Checkout changed during observation")
+        collector = Collector()
+        for event in events:
+            collector.add("cli", event)
+        return publish(collector, commit, version, elapsed)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mock", action="store_true", help="Run the default mock smoke test")
-    parser.parse_args()
+    parser.add_argument("--observe", action="store_true", help="Save private mock observations")
+    args = parser.parse_args()
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        smoke()
+        result = smoke(args.observe)
+    except Unsafe:
+        sys.exit("Blocked: unsafe observation")
     except Blocked as error:
         sys.exit(f"Blocked: {error}")
     except (OSError, subprocess.SubprocessError, KeyboardInterrupt):
         sys.exit("Blocked: local setup, interruption or timeout")
+    if result:
+        print(f"Observations: {result}")
     print("Passed: isolated mock CLI exchange")

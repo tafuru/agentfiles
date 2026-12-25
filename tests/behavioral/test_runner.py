@@ -161,7 +161,7 @@ except OSError as error:
         with self.assertRaises(KeyboardInterrupt):
             with runner.environment() as (root, env), runner.fixture() as api:
                 command = [sys.executable, "-I", "-c", script, api.origin[7:], api.path]
-                with patch.object(subprocess.Popen, "communicate", interrupt):
+                with patch.object(runner, "receive", interrupt):
                     runner.execute(command, root, env, 5)
         self.assertLess(time.monotonic() - start, 10)
         self.assertIsNotNone(children[0].returncode)
@@ -210,6 +210,7 @@ except OSError as error:
         binary = Path("/usr/bin/perl5.34")
         script = r'''
             use Socket;
+            if ($ARGV[-1] eq "--version") { print "codex-cli 1.0.0"; exit 0; }
             open(my $cfg, "<", "$ENV{CODEX_HOME}/config.toml") or die;
             my $config = do { local $/; <$cfg> };
             $config =~ m{base_url = "http://127[.]0[.]0[.]1:(\d+)(/\w+/v1)"} or die;
@@ -236,7 +237,46 @@ except OSError as error:
 
         with patch.object(runner.shutil, "which", return_value=str(binary)), \
                 patch.object(runner, "sandbox", synthetic):
-            runner.smoke()
+            self.assertIsNone(runner.smoke())
+            # Keep the producer alive after overflow so waiting for natural exit fails.
+            oversized = script.replace("use Socket;", """
+                use Socket;
+                if ($ARGV[-1] ne "--version") {
+                    $| = 1;
+                    print "x" x (2 * 1024 * 1024 + 1);
+                    sleep 20;
+                    exit 0;
+                }
+            """)
+            children = []
+            receive = runner.receive
+
+            def observe_child(child, timeout):
+                children.append(child)
+                return receive(child, timeout)
+
+            normal = script
+            script = oversized
+            start = time.monotonic()
+            with patch.object(runner, "receive", observe_child), patch.object(runner, "publish") as publish:
+                with self.assertRaisesRegex(runner.Blocked, "output exceeds"):
+                    runner.smoke(observe=True)
+                publish.assert_not_called()
+            self.assertLess(time.monotonic() - start, 15)
+            self.assertLess(children[-1].returncode, 0)
+            script = normal
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp).resolve()
+                save = runner.publish
+                with patch.object(runner, "publish", side_effect=lambda *args: save(*args, base=base)):
+                    directory = runner.smoke(observe=True)
+                caps = json.loads((directory / "capabilities.json").read_text())
+                self.assertEqual(caps["hook"], "unavailable")
+                self.assertEqual(caps["session"], "unavailable")
+                self.assertNotIn("not_observed", caps.values())
+                records = (directory / "events.jsonl").read_text().splitlines()
+                self.assertEqual([json.loads(line)["kind"] for line in records],
+                                 ["thread.started", "turn.started", "message", "turn.completed"])
             with patch.object(runner, "response", side_effect=lambda marker: original_response(marker).split(b"event: response.completed")[0]):
                 with self.assertRaises(runner.Blocked):
                     runner.smoke()
