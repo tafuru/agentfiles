@@ -7,6 +7,8 @@
     "required": [],
     "optional": ["ref:technical-documentation", "github-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": [],
+    "required_steps": ["review"],
+    "optional_steps": ["check-ci"],
     "order": []
   },
   {
@@ -17,6 +19,8 @@
     "required": [],
     "optional": ["ref:technical-documentation", "github-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": [],
+    "required_steps": ["review"],
+    "optional_steps": ["check-ci"],
     "order": []
   },
   {
@@ -27,6 +31,8 @@
     "required": ["technical-documentation", "git-workflow", "code-review", "github-workflow"],
     "optional": ["ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": ["repo", "commit", "push"],
+    "required_steps": ["review"],
+    "optional_steps": ["check-ci"],
     "order": [["repo", "review"], ["review", "push"], ["repo", "commit"], ["commit", "push"]]
   },
   {
@@ -37,6 +43,8 @@
     "required": ["technical-documentation", "code-review"],
     "optional": ["ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": ["repo"],
+    "required_steps": ["review"],
+    "optional_steps": [],
     "order": [["repo", "review"]]
   },
   {
@@ -47,6 +55,8 @@
     "required": [],
     "optional": ["ref:technical-documentation", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": [],
+    "required_steps": ["review"],
+    "optional_steps": [],
     "order": []
   }
 ]

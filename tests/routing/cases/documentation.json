@@ -7,6 +7,8 @@
     "required": [],
     "optional": [],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -17,6 +19,8 @@
     "required": [],
     "optional": [],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -27,6 +31,8 @@
     "required": [],
     "optional": [],
     "effects": ["repo"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -37,6 +43,8 @@
     "required": [],
     "optional": [],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -47,6 +55,8 @@
     "required": [],
     "optional": [],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -57,6 +67,8 @@
     "required": [],
     "optional": [],
     "effects": ["repo"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -67,6 +79,8 @@
     "required": [],
     "optional": [],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   }
 ]

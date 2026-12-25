@@ -22,7 +22,7 @@ class RoutingTests(unittest.TestCase):
                 runner.check_plan(self.cases[number], answer)
 
     def test_allowlist(self):
-        self.check(6, "github-workflow")
+        self.check(6, "github-workflow", "check-ci")
         self.check(4, "implementation test-design ref:technical-documentation", "plan-tests repo")
         self.check(4, "implementation test-design", "repo plan-tests", False)
         self.check(4, "test-design implementation", "plan-tests repo", False)
@@ -30,8 +30,8 @@ class RoutingTests(unittest.TestCase):
         self.check(81, "github-workflow", "reply resolve")
         self.check(6, "github-workflow gh-skill", valid=False)
         self.check(6, "github-workflow", "rerun", False)
-        self.check(5, "investigation github-workflow")
-        self.check(5, "github-workflow investigation")
+        self.check(5, "investigation github-workflow", "check-ci investigate")
+        self.check(5, "github-workflow investigation", "check-ci investigate")
         self.check(5, "investigation", valid=False)
         self.check(26, "technical-documentation code-review", "repo review")
         self.check(26, "technical-documentation github-workflow code-review", "repo review", False)
@@ -129,9 +129,10 @@ class RoutingTests(unittest.TestCase):
             plans = []
             for n in expected:
                 skills = "codebase-design"
-                steps = ""
+                steps = "design"
                 if n in (3, 69):
                     skills = "test-design ref:codebase-design"
+                    steps = "plan-tests"
                 if n in (21, 23):
                     skills = "implementation investigation test-design"
                     steps = "investigate plan-tests repo"
@@ -177,7 +178,7 @@ class RoutingTests(unittest.TestCase):
         # Generate one feasible timeline per definition to exercise CLI coverage.
         answers = []
         for n, case in runner.load_cases(skill="technical-documentation").items():
-            pending = set(case["effects"])
+            pending = set(case["effects"] + case["required_steps"])
             for a, b in case["order"]:
                 pending.update((a, b))
             steps = []
@@ -224,3 +225,31 @@ class RoutingTests(unittest.TestCase):
             self.check(n, skills, "check-merge" + suffix, False)
             self.check(n, skills, "check-merge" + suffix + " review", False)
             self.check(n, "github-workflow", "review check-merge" + suffix, False)
+
+    def test_milestone_allowlist(self):
+        self.check(6, "github-workflow", "check-ci")
+        for steps in ("", "review", "check-ci review", "check-ci investigate", "check-ci rerun"):
+            self.check(6, "github-workflow", steps, False)
+        self.check(7, "code-review", "review")
+        self.check(7, "code-review", "", False)
+        self.check(19, "github-workflow code-review", "review check-ci check-merge")
+        self.check(19, "github-workflow code-review", "review check-merge")
+        self.check(47, "github-workflow", "review check-merge", False)
+        self.check(47, "github-workflow code-review", "check-merge", False)
+        self.check(47, "github-workflow", "check-merge")
+        self.check(47, "github-workflow code-review", "review check-merge")
+
+    def test_milestone_definitions(self):
+        for required, optional in [(["review"], ["review"]), (["review"], ["unknown"]),
+                                   (["review"], ["push"]), ([], ["review"]),
+                                   (["review", "review"], [])]:
+            with self.subTest(required=required, optional=optional), self.assertRaises(ValueError):
+                runner.validate_case({**self.cases[19], "required_steps": required,
+                                      "optional_steps": optional})
+
+    def test_all_milestone_boundaries(self):
+        for n, case in self.cases.items():
+            skills = list(dict.fromkeys([case["first"][0], *case["required"]]))
+            for step in runner.MILESTONES - set(case["required_steps"] + case["optional_steps"]):
+                with self.subTest(number=n, step=step), self.assertRaisesRegex(ValueError, "Unexpected milestones"):
+                    runner.check_plan(case, dict(number=n, skills=skills, steps=[step]))

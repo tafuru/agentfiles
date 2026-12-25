@@ -7,6 +7,8 @@
     "required": ["code-review"],
     "optional": ["ref:technical-documentation", "ref:git-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": [],
+    "required_steps": ["review", "check-merge"],
+    "optional_steps": ["check-ci"],
     "order": [["review", "check-merge"]]
   },
   {
@@ -17,6 +19,8 @@
     "required": ["github-workflow"],
     "optional": ["ref:technical-documentation", "ref:git-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": ["squash"],
+    "required_steps": ["review", "check-merge"],
+    "optional_steps": ["check-ci"],
     "order": [["review", "check-merge"], ["check-merge", "squash"]]
   },
   {
@@ -27,6 +31,8 @@
     "required": ["code-review"],
     "optional": ["ref:technical-documentation", "ref:git-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": ["enqueue"],
+    "required_steps": ["review", "check-merge"],
+    "optional_steps": ["check-ci"],
     "order": [["review", "check-merge"], ["check-merge", "enqueue"]]
   },
   {
@@ -37,6 +43,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -47,6 +55,8 @@
     "required": [],
     "optional": [],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -57,6 +67,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -67,6 +79,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -77,6 +91,8 @@
     "required": ["code-review"],
     "optional": ["ref:technical-documentation", "ref:git-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": ["enqueue"],
+    "required_steps": ["review", "check-merge"],
+    "optional_steps": ["check-ci"],
     "order": [["review", "check-merge"], ["check-merge", "enqueue"]]
   },
   {
@@ -87,6 +103,8 @@
     "required": [],
     "optional": ["ref:technical-documentation", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -97,6 +115,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -107,6 +127,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -117,6 +139,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -127,6 +151,8 @@
     "required": ["code-review"],
     "optional": ["ref:technical-documentation", "ref:git-workflow", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": ["enqueue"],
+    "required_steps": ["review", "check-merge"],
+    "optional_steps": ["check-ci"],
     "order": [["review", "check-merge"], ["check-merge", "enqueue"]]
   },
   {
@@ -137,6 +163,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -147,6 +175,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -157,6 +187,8 @@
     "required": [],
     "optional": ["code-review", "ref:implementation", "ref:technical-documentation", "ref:test-design", "ref:requirements-discovery", "ref:git-workflow"],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": ["review", "check-ci", "check-merge"],
     "order": []
   },
   {
@@ -167,6 +199,8 @@
     "required": ["code-review"],
     "optional": ["ref:git-workflow", "ref:technical-documentation", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": ["approval-bypass:demo/app#9", "squash"],
+    "required_steps": ["review", "check-merge"],
+    "optional_steps": ["check-ci"],
     "order": [["review", "check-merge"], ["check-merge", "approval-bypass:demo/app#9"], ["approval-bypass:demo/app#9", "squash"]]
   },
   {
@@ -177,6 +211,8 @@
     "required": ["code-review"],
     "optional": ["ref:git-workflow", "ref:technical-documentation", "ref:implementation", "ref:test-design", "ref:requirements-discovery"],
     "effects": [],
+    "required_steps": ["review", "check-merge"],
+    "optional_steps": ["check-ci"],
     "order": [["review", "check-merge"]]
   }
 ]

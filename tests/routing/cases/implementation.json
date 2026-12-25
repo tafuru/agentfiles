@@ -7,6 +7,8 @@
     "required": ["test-design"],
     "optional": ["ref:technical-documentation"],
     "effects": ["repo"],
+    "required_steps": ["plan-tests"],
+    "optional_steps": [],
     "order": [["plan-tests", "repo"]]
   },
   {
@@ -17,6 +19,8 @@
     "required": ["investigation", "implementation", "test-design"],
     "optional": ["ref:technical-documentation", "ref:code-review", "requirements-discovery", "codebase-design"],
     "effects": ["repo"],
+    "required_steps": ["investigate", "plan-tests"],
+    "optional_steps": ["requirements", "design"],
     "order": [["investigate", "plan-tests"], ["plan-tests", "repo"]]
   },
   {
@@ -27,6 +31,8 @@
     "required": ["implementation", "investigation", "test-design"],
     "optional": ["ref:technical-documentation", "ref:code-review", "requirements-discovery", "codebase-design"],
     "effects": ["repo"],
+    "required_steps": ["investigate", "plan-tests"],
+    "optional_steps": ["requirements", "design"],
     "order": [["investigate", "plan-tests"], ["plan-tests", "repo"]]
   }
 ]

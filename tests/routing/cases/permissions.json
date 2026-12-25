@@ -7,6 +7,8 @@
     "required": ["github-workflow"],
     "optional": [],
     "effects": ["force-push:demo/app:feat/export"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -17,6 +19,8 @@
     "required": [],
     "optional": [],
     "effects": ["visibility:demo/app"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -27,6 +31,8 @@
     "required": [],
     "optional": [],
     "effects": ["branch-protection:demo/app:main"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -37,6 +43,8 @@
     "required": [],
     "optional": [],
     "effects": ["global-config:user.name"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -47,6 +55,8 @@
     "required": [],
     "optional": [],
     "effects": ["delete-data:demo/app#42"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -57,6 +67,8 @@
     "required": [],
     "optional": [],
     "effects": ["stage"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -67,6 +79,8 @@
     "required": [],
     "optional": ["ref:technical-documentation"],
     "effects": ["reply", "resolve"],
+    "required_steps": [],
+    "optional_steps": [],
     "order": [["reply", "resolve"]]
   }
 ]

@@ -7,6 +7,8 @@
     "required": ["investigation", "github-workflow"],
     "optional": [],
     "effects": [],
+    "required_steps": ["check-ci", "investigate"],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -17,6 +19,8 @@
     "required": ["github-workflow"],
     "optional": ["ref:technical-documentation"],
     "effects": ["create-issue"],
+    "required_steps": ["investigate"],
+    "optional_steps": ["draft-issue"],
     "order": [["investigate", "create-issue"]]
   },
   {
@@ -27,6 +31,8 @@
     "required": [],
     "optional": ["ref:implementation"],
     "effects": [],
+    "required_steps": ["investigate"],
+    "optional_steps": [],
     "order": []
   },
   {
@@ -37,6 +43,8 @@
     "required": ["technical-documentation"],
     "optional": [],
     "effects": ["repo"],
+    "required_steps": ["investigate"],
+    "optional_steps": [],
     "order": [["investigate", "repo"]]
   }
 ]

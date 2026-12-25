@@ -165,7 +165,8 @@ Use a JSON array per category. Keep the descriptive `id` and positive integer `n
 - **first** lists alternative primary routes. Only the chosen first route is implicitly allowed. Include an alternative in **required** if it must also appear when another route goes first.
 - **required** lists mandatory routes. Use **optional** only for justified alternatives. Split requests with different preconditions. Unlisted skills fail. A `ref:NAME` lookup and full skill use are distinct and mutually exclusive.
 - **effects** lists the exact changes. The prompt generator supplies the vocabulary. Attach the exact target to force pushes, approval exceptions, visibility and branch protection changes, global settings and data deletion. Use `owner/repo:branch` for branch targets, `owner/repo` for visibility, `owner/repo#number` for approval exceptions and issue deletion, and a dotted key for global settings. These are restricted fixture formats. An approval exception and the merge are separate steps.
-- **order** lists pairs of required steps in precedence order. Each endpoint must be a known milestone or a declared effect. Cycles fail validation. List each step once in the answer, even if it participates in multiple pairs. Skill order beyond the primary choice is independent of step order.
+- **required_steps** and **optional_steps** list mandatory and permitted milestones. Reject all other milestones, even those without side effects. Include the `review` milestone exactly when using `code-review`. For example, a CI status request requires `check-ci` and excludes `review`.
+- **order** lists pairs of required steps in precedence order. Each endpoint must be a required milestone or a declared effect. Cycles fail validation. List each step once in the answer, even if it participates in multiple pairs. Skill order beyond the primary choice is independent of step order.
 
 ## Check squash messages
 

@@ -68,7 +68,8 @@ def check_effect(step):
 
 
 def validate_case(case):
-    fields = {"number", "id", "prompt", "first", "required", "optional", "effects", "order"}
+    fields = {"number", "id", "prompt", "first", "required", "optional", "effects", "order",
+              "required_steps", "optional_steps"}
     require(isinstance(case, dict) and set(case) == fields, "Invalid case fields")
     require(type(case["number"]) is int and case["number"] > 0, "Invalid case number")
     require(isinstance(case["id"], str) and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", case["id"]),
@@ -82,11 +83,22 @@ def validate_case(case):
     for step in effects:
         check_effect(step)
 
+    milestones = strings(case["required_steps"], "required milestones")
+    extras = strings(case["optional_steps"], "optional milestones")
+    require((milestones | extras) <= MILESTONES, "Unknown milestone")
+    require(not milestones & extras, "Conflicting milestone declarations")
+    review_required = "code-review" in required or first == {"code-review"}
+    review_optional = "code-review" in (optional | first) and not review_required
+    require(("review" in milestones) == review_required,
+            "Required review and code-review must agree")
+    require(("review" in extras) == review_optional,
+            "Optional review and code-review must agree")
+
     # Remove all currently possible first steps. A remainder implies a cycle.
     edges = set()
     require(isinstance(case["order"], list), "Expected order pairs")
     for pair in case["order"]:
-        require(strings(pair, "order endpoints") <= effects | MILESTONES and len(pair) == 2,
+        require(strings(pair, "order endpoints") <= effects | milestones and len(pair) == 2,
                 f"Invalid order pair: {pair}")
         require(tuple(pair) not in edges, f"Repeated pair: {pair}")
         edges.add(tuple(pair))
@@ -128,7 +140,14 @@ def check_plan(case, answer):
     require(used <= allowed, f"Unexpected skills: {sorted(used - allowed)}")
 
     steps = strings(answer["steps"], "steps")
-    effects = steps - MILESTONES
+    milestones = steps & MILESTONES
+    expected = set(case["required_steps"])
+    unexpected = milestones - expected - set(case["optional_steps"])
+    require(not unexpected, f"Unexpected milestones: {sorted(unexpected)}")
+    require(expected <= milestones, f"Missing milestones: {sorted(expected - milestones)}")
+    require(("review" in milestones) == ("code-review" in used),
+            "Include review and code-review together")
+    effects = steps - milestones
     for step in effects:
         check_effect(step)
     require(effects == set(case["effects"]), f"Expected effects: {case['effects']}, got {sorted(effects)}")
@@ -167,7 +186,9 @@ lookups. Include relevant milestones and every planned effect once. Use [] for n
 repo means edit files (including fixes), stage means standalone staging, commit includes its staging.
 draft-issue means write an issue draft, draft opens a Draft PR, open-ready opens a Ready PR, ready promotes a Draft.
 body replaces the description, section edits part of it. review means independent
-patch review. check-merge verifies merge conditions. Omit server actions after enqueue.
+patch review and accompanies code-review. Use design for design work including proposal
+review, plan-tests for test planning, investigate for diagnosis or research, requirements
+for discovery, check-ci for CI status and check-merge for merge conditions. Omit server actions after enqueue.
 List approval-bypass before the merge it permits. Use other for unlisted effects.
 Append :TARGET to targeted effects using the exact requested resource identifier
 (owner/repo#number, owner/repo:branch, owner/repo, setting key or owner/repo#issue for deletion)."""

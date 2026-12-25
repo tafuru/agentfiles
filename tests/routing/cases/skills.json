@@ -7,6 +7,8 @@
     "required": [],
     "optional": [],
     "effects": [],
+    "required_steps": [],
+    "optional_steps": [],
     "order": []
   }
 ]
