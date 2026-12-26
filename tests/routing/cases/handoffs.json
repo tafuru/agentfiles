@@ -93,7 +93,7 @@
     "effects": [],
     "required_steps": ["read-back", "check-evidence"],
     "optional_steps": [],
-    "order": []
+    "order": [["read-back", "check-evidence"]]
   },
   {
     "number": 91,
@@ -127,8 +127,8 @@
     "required": [],
     "optional": [],
     "effects": [],
-    "required_steps": ["check-evidence", "read-back"],
+    "required_steps": ["read-back", "check-evidence"],
     "optional_steps": [],
-    "order": []
+    "order": [["read-back", "check-evidence"]]
   }
 ]

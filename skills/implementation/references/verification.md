@@ -18,7 +18,7 @@ When work changes hands, keep a short, sanitized summary with the task. Use the 
 
 Before relying on a result, compare the current target, requirements, affected paths and conditions with the original observation. A matching commit alone is insufficient. Keep the original revision and explain any reuse. Repeat only affected checks within scope, plus all required gates. A partial retry covers only the observed subset. Hold dependent delivery when required evidence is missing, stale or inconclusive.
 
-After an interrupted write or paid operation, inspect the exact destination or receipt within existing permissions. If confirmed, continue from that state. If uncertain, report the gap and withhold repetition. Even confirmed absence requires a safe retry and applicable authority. Never reuse a consumed one-time approval.
+After an interrupted write or paid operation, inspect the exact destination or receipt within existing permissions before assessing what the attempt established. If confirmed, continue from that state. If uncertain, report the gap and withhold repetition. Even confirmed absence requires a safe retry and applicable authority. Never reuse a consumed one-time approval.
 
 ## Report verification
 
