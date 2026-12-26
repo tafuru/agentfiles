@@ -197,12 +197,14 @@ except OSError as error:
                 die if connect_to($ARGV[2]);
                 print "isolated";
             """
-            command = runner.sandbox(binary, root, api.server_port)
-            with patch.dict(os.environ, {"SECRET_MARKER": "private-marker"}):
-                result = runner.execute(command + ["-e", script, str(secret),
-                                                  str(api.server_port), str(other.server_port)], root, env, 5)
-            self.assertEqual(result, (0, b"isolated"))
-            self.assertEqual(secret.read_text(), "private-marker")
+            for profile in (None, (runner.HERE / "mock.sb").read_text()):
+                with self.subTest(inline=profile is not None):
+                    command = runner.sandbox(binary, root, api.server_port, profile=profile)
+                    args = ["-e", script, str(secret), str(api.server_port), str(other.server_port)]
+                    with patch.dict(os.environ, {"SECRET_MARKER": "private-marker"}):
+                        result = runner.execute(command + args, root, env, 5)
+                    self.assertEqual(result, (0, b"isolated"))
+                    self.assertEqual(secret.read_text(), "private-marker")
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS sandbox profile")
     def test_synthetic_client(self):
