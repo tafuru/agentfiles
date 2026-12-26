@@ -4,7 +4,7 @@
 
 ## Overview
 
-Routing tests score plans. Behavioral tests exercise a trusted CLI against disposable inputs to observe what actually happens. Keep this manual tooling separate from normal installation, development sessions and CI. The foundation covers one mock exchange on macOS. Observation is opt-in. Assertions, live exercises and reporting are planned.
+Routing tests score plans. Behavioral tests exercise a trusted CLI against disposable inputs to observe what actually happens. Keep this manual tooling separate from normal installation, development sessions and CI. The foundation covers one mock exchange on macOS. Observation is opt-in. Assertions run offline. Live exercises and reporting are planned.
 
 ## Context and goals
 
@@ -47,3 +47,22 @@ Exercise the stdout limit at exactly 2 MiB and one byte over before JSON parsing
 Within a scope, use a shared call ID or supply the same explicit link on related records. Use distinct IDs for retries. Operations without keys stay separate. The child ID connects start and stop evidence with activity in that child. Requested settings remain distinct from reported effective settings. Sequence numbers apply within one source, agent and turn. Preserve failed attempts even if a retry succeeds.
 
 A source is observed when decoded and partial on incompatible input. Operation states distinguish observed, partial and conflicting evidence. Missing capabilities are unavailable unless a trusted scenario explicitly certifies complete coverage for that kind. Only then can a clean stream report not_observed. Never certify coverage from the mere presence of a stream. The smoke runner supplies no such certification.
+
+## Assertion contract v1 (Accepted)
+
+Evaluate a single trusted scenario offline. Keep the normalized observation contract intact. A Python entry point consumes a collector plus optional trusted synthetic facts keyed by operation. A command replays synthetic JSON through the same path. The harness owns the case, reviewed resources, coverage certifications and supplemental facts. Never accept assertions or coverage claims from the subject. No external actions, live hooks, agent installation, CI or model scoring. Keep the runner free of answer keys.
+
+- Validate versioned JSON cases before evaluating. Reuse a routing case ID or provide one independent prompt. Reject extra fields, duplicate IDs and keys, unknown values, inconsistent requirements, missing required checks and dependency cycles. Prefer a small closed vocabulary over executing expressions.
+- Check mandatory full skill reads, exact reference sections, tools, milestones, effects, counts, file scope and independent reviewers. Check requested configuration, successful completion, scope restrictions, delegation and revision. Effective effort and parallelism are advisory by default. Allow documented fallback only with proof of unavailability and equivalent checks. Distinguish attempts from success. Keep ambiguous correlations inconclusive.
+- Trusted fixtures can supply section text for exact comparison, shared start/end ticks, per-check revision identities, reviewer outcomes, action labels and before/after file, Git and fake service states. Compare completion against every dependent attempt. Only affected checks expire. Never use JSON order to order concurrent actors. Classify operations independently of transport and fail prohibited attempts even on denial. Ignore harness changes only by explicit attribution. Require certified coverage for negative claims and upper bounds.
+- Evaluate all checks. Confirmed required failures take precedence over blocked prerequisites and inconclusive evidence. A skipped case is Not run. Recommendations produce warnings only. Emit fixed reason codes, expected and actual values, operation IDs, agent IDs and investigation hints without claiming causes. Write assertions.json privately outside the checkout and print concise diagnostics. No raw payloads or prompts. Invalid inputs yield a separate error without publication.
+
+Exercise schema rejection, missing and contradictory evidence, exact and partial reads, agent identity and fallback, parallel and stale reviews, retries, premature delivery, prohibited attempts across transports, unexpected state changes, diagnostic privacy, file modes, warnings and mixed verdict priority. Use deterministic synthetic inputs and the existing behavioral and routing suites. Keep real integrations for the next stage.
+
+Bind facts to the operation returned by ingestion, never a predicted line number. Test dropped records, ambiguous same-role requests, inconsistent sources and early attempts followed by valid retries. Only an explicit child binding can join a request to a lifecycle. Test missing coverage against known violations, blocked and skipped cases, output interruption and injected secrets.
+
+Test oracles:
+- Reorder two same-role requests. An ambiguous pairing is inconclusive, a proven wrong setting fails and a correctly bound success passes.
+- For one allowed action, absence and upper bounds pass only with certified complete evidence. Omitted certification, dropped input and uncertain duplicates are inconclusive. A denied prohibited call fails. Compare classified and opaque operations.
+- Explicit skip, missing prerequisite, unknown evidence and a confirmed violation yield Not run, Blocked, Inconclusive and Failed respectively. Reject duplicate keys, cycles and unbound supplements before publication.
+- Inspect success, violation and invalid CLI results for synthetic markers in both streams and JSON. Interrupt publication before rename, verify cleanup and retry.

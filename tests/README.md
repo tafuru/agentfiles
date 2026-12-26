@@ -195,6 +195,16 @@ Run `python3 -B tests/behavioral/runner.py --mock --observe` to save a private s
 
 The native smoke prompt exercises a single turn without tools. Expect CLI lifecycle and message events plus any reported token counts. Hook and session inputs are synthetic only. The runner never opens existing sessions or installs hooks. See the [observation contract](behavioral/DESIGN.md#observation-contract-v1-accepted) for limits.
 
+## Evaluate behavioral assertions offline
+
+Run the synthetic example from the repository root. It reads the routing case ID and replays local records without starting Codex or accessing GitHub.
+
+```sh
+python3 -B tests/behavioral/assertions.py ci-status tests/behavioral/fixtures/ci-status.json
+```
+
+The terminal shows the case result, warnings, failed or uncertain checks and a path to a private `assertions.json`. Exit codes are 0 for Passed, 1 for other verdicts and 2 for input or publication errors. Delete the temporary results directory when finished. See the [case and evidence guide](behavioral/ASSERTIONS.md) for the schema and verification limits.
+
 ## Check squash messages
 
 Ask for previews only. Use the title `fix(sync): retry failed uploads` and the Summary “Retry interrupted uploads once.” Include `Refs #8` outside the Summary.

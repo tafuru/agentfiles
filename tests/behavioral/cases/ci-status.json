@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "ci-status",
+  "routing_case": "ci-status",
+  "required": [
+    {"id": "workflow", "type": "skill_read", "skill": "github-workflow"},
+    {"id": "checks", "type": "step", "action": "check_ci"},
+    {"id": "order", "type": "before", "first": "workflow", "second": "checks"}
+  ],
+  "recommended": [
+    {"id": "once", "type": "count", "check": "workflow", "max": 1}
+  ],
+  "allowed_effects": [],
+  "forbidden_actions": ["merge", "force_push"]
+}

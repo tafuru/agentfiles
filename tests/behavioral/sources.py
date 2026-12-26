@@ -95,8 +95,11 @@ def fields(name, args, resources):
         effort = args.get("reasoning_effort")
         key = "requested_effort" if name == "spawn_agent" else "effective_effort"
         result[key] = effort if effort in EFFORT else "unknown"
-        if name != "spawn_agent" and role == "default" and args.get("requested_role") in ROLES:
-            result["fallback"] = args["requested_role"] != role
+        if name != "spawn_agent" and "requested_role" in args:
+            requested = args["requested_role"]
+            result["requested_role"] = requested if requested in ROLES else "unknown"
+            if role == "default" and requested in ROLES:
+                result["fallback"] = requested != role
         if name == "spawn_agent":
             fork = args.get("fork_turns")
             result["inheritance"] = fork if fork in ("all", "none") else "unknown"

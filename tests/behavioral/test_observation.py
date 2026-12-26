@@ -186,6 +186,16 @@ class Storage(unittest.TestCase):
     def save(self):
         return publish(self.c, COMMIT, "1.2.3", 42, self.root)
 
+    def test_requested_role_uses_closed_labels(self):
+        for role in ("engineering-reviewer", SECRET):
+            self.c.add("hook", dict(hook_event_name="SubagentStart", agent_id=role,
+                       agent_type="default", requested_role=role))
+        data = (self.save() / "events.jsonl").read_text()
+        self.assertNotIn(SECRET, data)
+        events = [json.loads(line) for line in data.splitlines()]
+        self.assertEqual(events[1]["requested_role"], "engineering-reviewer")
+        self.assertEqual(events[2]["evidence"][0]["requested_role"], "unknown")
+
     def test_private_and_atomic(self):
         import observation
         write = observation.write
