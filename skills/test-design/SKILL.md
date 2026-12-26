@@ -46,4 +46,4 @@ For Comprehensive work, give a fresh `test-reviewer` the fixed plan, requirement
 
 Reuse a passing independent Test review during design only if it covered the same plan, risks and assumptions. A design approval alone is insufficient. Recheck material changes independently. If independent review is missing, blocked or inconclusive, report the gap and hold affected implementation. Continue unrelated authorized work. This review cannot replace patch review.
 
-For requested implementation, pass the plan to `implementation` for test-first work, execution and [verification evidence](../implementation/references/verification.md). Reassess coverage when the change reveals new risks. Preserve the distinction between planned and observed results.
+For requested implementation, [hand off the plan](../implementation/references/verification.md#pass-evidence-between-skills) to `implementation` for test-first work and execution. Identify any applicable earlier observations separately. Reassess coverage when the change reveals new risks.

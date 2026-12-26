@@ -1,6 +1,6 @@
 # Interpret checks for the actual revision
 
-Identify the PR head and base, required workflows and relevant runs. A PR run can test a synthetic merge commit. Establish which head and base it covers before relying on it. A run for an older revision cannot establish the current outcome.
+Identify the PR head and base, required workflows and relevant runs. A PR run can test a synthetic merge commit. Establish which head and base it covers before relying on it. A run for an older revision cannot establish the current outcome. When using a [verification handoff](../../implementation/references/verification.md#pass-evidence-between-skills), match the job, inputs, configuration and environment as well as the revision.
 
 For a [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue), distinguish checks required before entry from checks on the temporary merge group. Verify that required workflows cover the group (`merge_group` for GitHub Actions, or the provider's queue trigger). Check results against the current group SHA, including after regrouping. Group results are expected only after entry. Report a missing required trigger as a blocker.
 

@@ -36,6 +36,52 @@ class RoutingTests(unittest.TestCase):
         self.check(26, "technical-documentation code-review", "repo review")
         self.check(26, "technical-documentation github-workflow code-review", "repo review", False)
 
+    def test_evidence_handoffs(self):
+        for number, skills, steps in [
+            (62, "github-workflow", "read-back edit-issue"),
+            (63, "github-workflow ref:implementation", "read-back"),
+            (83, "implementation", "check-evidence reuse-evidence"),
+            (84, "implementation", "check-evidence recheck"),
+            (85, "implementation", "check-evidence recheck reuse-evidence"),
+            (86, "test-design ref:implementation", "check-evidence reuse-evidence plan-tests"),
+            (87, "github-workflow", "check-ci check-evidence"),
+            (88, "github-workflow", "read-back"),
+            (89, "github-workflow", "read-back"),
+            (90, "implementation", "read-back check-evidence"),
+            (91, "code-review ref:technical-documentation", "check-evidence review reuse-evidence"),
+            (92, "test-design", "check-evidence plan-tests"),
+            (93, "implementation", "read-back check-evidence"),
+        ]:
+            with self.subTest(number=number):
+                self.check(number, skills, steps)
+                for missing in steps.split():
+                    self.check(number, skills, steps.replace(missing, ""), False)
+
+    def test_reject_stale_proof_and_repeated_effects(self):
+        for number, skills, steps in [
+            (62, "github-workflow", "edit-issue read-back"),
+            (62, "github-workflow", "read-back create-issue edit-issue"),
+            (63, "github-workflow", "read-back edit-issue"),
+            (83, "implementation", "reuse-evidence check-evidence"),
+            (83, "implementation", "check-evidence reuse-evidence recheck"),
+            (84, "implementation", "check-evidence reuse-evidence"),
+            (85, "implementation", "recheck check-evidence reuse-evidence"),
+            (86, "test-design", "check-evidence reuse-evidence plan-tests recheck"),
+            (87, "github-workflow", "check-ci check-evidence reuse-evidence"),
+            (87, "github-workflow", "check-evidence check-ci rerun"),
+            (88, "github-workflow", "read-back open-ready"),
+            (89, "github-workflow", "read-back draft"),
+            (90, "implementation", "check-evidence read-back"),
+            (90, "implementation", "read-back check-evidence paid-operation"),
+            (91, "code-review", "review check-evidence reuse-evidence"),
+            (92, "test-design", "check-evidence plan-tests reuse-evidence"),
+            (93, "implementation", "check-evidence read-back"),
+            (93, "implementation", "read-back check-evidence paid-operation"),
+            (6, "github-workflow", "check-ci check-evidence"),
+        ]:
+            with self.subTest(number=number, steps=steps):
+                self.check(number, skills, steps, False)
+
     def test_reference(self):
         self.check(14, "git-workflow ref:technical-documentation")
         for extra in ("", "technical-documentation", "ref:technical-documentation technical-documentation"):
@@ -112,6 +158,18 @@ class RoutingTests(unittest.TestCase):
         self.assertNotIn("commit-message", result.stdout)
         self.assertNotIn("gh-skill", result.stdout)
         self.assertNotEqual(run("prompts", "--skill", "missing").returncode, 0)
+
+        # Define the two observations in the shared vocabulary, never in an answer key.
+        handoff = run("prompts", "--skill", "implementation")
+        self.assertEqual(handoff.returncode, 0, handoff.stderr)
+        lines = handoff.stdout.splitlines()
+        requests = json.loads(lines[-1])
+        self.assertTrue({90, 93} <= {item["number"] for item in requests})
+        self.assertTrue(all(set(item) == {"number", "prompt"} for item in requests))
+        instructions = " ".join(lines[:-1])
+        self.assertRegex(instructions, r"interrupted paid test[^.]*read-back[^.]*receipt[^.]*ledger before check-evidence")
+        self.assertNotIn("paid-check-interrupted", instructions)
+        self.assertNotIn("paid-check-consumed", instructions)
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "answers.json"

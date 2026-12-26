@@ -21,7 +21,7 @@ Keep GitHub checks read-only. A push alone authorizes no PR edits, readiness cha
 
 Use a single explicit destination ref and the verified source commit ID. Check for mirror configuration, automatic tag following, recursive submodule pushes and unexpected push settings. Avoid broad updates or extra refs.
 
-Prefer a normal fast-forward push. On rejection or an ambiguous network failure, recheck the remote before retrying. Preserve new remote work. A request to push does not authorize rewriting remote history.
+Prefer a normal fast-forward push. On rejection or an ambiguous network failure, [verify the effect](../../implementation/references/verification.md#pass-evidence-between-skills) on the intended remote ref. Withhold a repeat while the outcome is uncertain. Preserve new remote work. A request to push does not authorize rewriting remote history.
 
 For a specifically authorized replacement of shared history, review what will be displaced. Use a [lease with an explicit expected remote commit](https://git-scm.com/docs/git-push) for the one target. If the lease fails, reassess the difference. Never advance the expected value merely to make the retry succeed.
 
