@@ -11,7 +11,7 @@ import tempfile
 import time
 
 from budget import (Budget, Policy, CONFIG, STATE, RATES, balance, check, digest, encode, approval_expiry,
-                    ensure, month, preview, private, transmit)
+                    month, preview, private, transmit)
 from case_spec import HERE
 from exercises import Workshop, scenarios, select, REVIEWS, ROLES
 from gateway import drive
@@ -76,21 +76,16 @@ def settings(number, policy, remain=None):
                 warning=policy.warning)
 
 
-def build(root, remain, source):
-    """Keep a stable private helper for the same reviewed source on this Mac."""
+def build(directory, remain, source):
+    """Compile once in this run's fresh private directory."""
     remain()
-    directory = root / "bin"
-    ensure(directory)
-    helper = directory / ("transport-" + digest(source))
-    if not helper.exists():
-        with tempfile.TemporaryDirectory(dir=directory) as tmp:
-            path = Path(tmp) / "transport"
-            captured = Path(tmp) / "Transport.swift"
-            captured.write_bytes(source)
-            bounded(["/usr/bin/swiftc", str(captured), "-o", path], timeout=90, remain=remain,
-                    env=dict(PATH="/usr/bin:/bin", HOME=str(Path.home())))
-            path.chmod(0o700)
-            os.replace(path, helper)
+    private(directory, True)
+    helper = directory / "transport"
+    captured = directory / "Transport.swift"
+    captured.write_bytes(source)
+    bounded(["/usr/bin/swiftc", str(captured), "-o", helper], timeout=90, remain=remain,
+            env=dict(PATH="/usr/bin:/bin", HOME=str(Path.home())))
+    helper.chmod(0o700)
     private(helper)
     return helper
 
@@ -127,8 +122,9 @@ def submit(root, policy, n, code):
     remaining()
     source, profile = reviewed_sources(plan, remaining)
     remaining()
-    with Budget(root, policy, plan, code, started=started) as budget:
-        helper = build(root, budget.remain, source)
+    with Budget(root, policy, plan, code, started=started) as budget, \
+            tempfile.TemporaryDirectory(prefix=".transport-", dir=root) as directory:
+        helper = build(Path(directory), budget.remain, source)
         answer, version, interrupted = "", "unknown", False
         with tempfile.TemporaryDirectory() as tmp:
             files = tracked(plan["revision"], budget.remain)

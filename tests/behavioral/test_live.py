@@ -265,6 +265,7 @@ class Local(unittest.TestCase):
         expected = source.read_bytes()
         plan = settings(6, self.policy)
         original_build = live.build
+        compiled = []
 
         def change_then_build(*args, **kwargs):
             source.write_text("// replaced\n")
@@ -272,7 +273,8 @@ class Local(unittest.TestCase):
 
         def compile_fixture(command, **kwargs):
             self.assertEqual(Path(command[1]).read_bytes(), expected)
-            Path(command[-1]).write_bytes(b"fixture")
+            compiled.append(Path(command[-1]))
+            compiled[-1].write_bytes(b"fixture")
 
         with patch("live.build", side_effect=change_then_build), patch("live.drive") as drive, \
                 patch("live.transmit") as send, redirect_stdout(StringIO()):
@@ -286,7 +288,8 @@ class Local(unittest.TestCase):
 
             with patch("live.bounded", side_effect=run):
                 self.assertEqual(submit(self.root, self.policy, 6, preview(self.policy, plan)), 1)
-            self.assertTrue((self.root / "bin" / ("transport-" + digest(expected))).is_file())
+            self.assertEqual(len(compiled), 1)
+            self.assertFalse(compiled[0].parent.exists())
             drive.assert_not_called()
             send.assert_not_called()
 
@@ -383,3 +386,48 @@ class Local(unittest.TestCase):
         self.assertEqual(report["outcome"], BLOCK)
         self.assertEqual(report["statistics"]["rate"], "n/a")
         self.assertFalse(any(answer in path.read_text() for path in run.iterdir()))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_each_approval_builds_a_private_helper_without_cache_fallback(self):
+        self.checkout()
+        plan = settings(6, self.policy)
+        source = (live.HERE / "Transport.swift").read_bytes()
+        cached = self.root / "bin" / ("transport-" + digest(source))
+        cached.parent.mkdir(mode=0o700)
+        cached.write_bytes(b"stale fixture")
+        cached.chmod(0o700)
+        builds = []
+        original = live.bounded
+
+        def run(command, **kwargs):
+            if command[0] != "/usr/bin/swiftc":
+                return original(command, **kwargs)
+            self.assertEqual(Path(command[1]).read_bytes(), source)
+            helper = Path(command[-1])
+            self.assertFalse(helper.exists())
+            self.assertEqual(helper.parent.stat().st_mode & 0o777, 0o700)
+            builds.append(helper)
+            helper.write_bytes(b"new fixture")
+            if len(builds) == 3:
+                raise Blocked("Compiler failed")
+
+        def provider(budget, helper):
+            self.assertEqual(helper, builds[-1])
+            self.assertEqual(helper.read_bytes(), b"new fixture")
+            self.assertEqual(helper.stat().st_mode & 0o777, 0o700)
+
+        with patch("live.bounded", side_effect=run), patch("live.Provider", side_effect=provider) as created, \
+                patch("live.drive", side_effect=Blocked("Stop before launch")) as drive, \
+                patch("live.transmit") as send, redirect_stdout(StringIO()):
+            for count in (1, 2):
+                self.assertEqual(submit(self.root, self.policy, 6, preview(self.policy, plan)), 1)
+                self.assertEqual(len(builds), count)
+                self.assertFalse(builds[-1].parent.exists())
+            with self.assertRaises(Blocked):
+                submit(self.root, self.policy, 6, preview(self.policy, plan))
+            self.assertEqual(len(set(builds)), 3)
+            self.assertFalse(builds[-1].parent.exists())
+            self.assertEqual(created.call_count, 2)
+            self.assertEqual(drive.call_count, 2)
+            send.assert_not_called()
+        self.assertEqual(cached.read_bytes(), b"stale fixture")
