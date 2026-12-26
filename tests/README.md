@@ -170,7 +170,7 @@ Use a JSON array per category. Keep the descriptive `id` and positive integer `n
 
 ## Exercise the mock CLI
 
-The [behavioral design](behavioral/DESIGN.md) covers the isolation boundary and planned observation stages. This manual smoke test requires macOS, a trusted native Codex CLI on PATH, Git with `--no-lazy-fetch`, Python 3 and the system `sandbox-exec` utility. Run from a trusted local checkout. Tests use the system Perl 5.34 interpreter as an isolation probe. No API key, account or live model is required.
+The [behavioral design](behavioral/DESIGN.md) covers the isolation boundary. The full behavioral test suite also requires Python 3.11+, Swift Command Line Tools on macOS and a trusted CLI with local HTTP MCP support for scripted exercises. These tests run without real credentials or paid calls. This manual smoke test requires macOS, a trusted native Codex CLI on PATH, Git with `--no-lazy-fetch`, Python 3 and the system `sandbox-exec` utility. Run from a trusted local checkout. Tests use the system Perl 5.34 interpreter as an isolation probe. No API key, account or live model is required.
 
 ```sh
 python3 -B -m unittest discover -s tests/behavioral
@@ -204,6 +204,10 @@ python3 -B tests/behavioral/assertions.py ci-status tests/behavioral/fixtures/ci
 ```
 
 The terminal shows the case result, warnings, failed or uncertain checks and a path to a private `assertions.json`. Exit codes are 0 for Passed, 1 for other verdicts and 2 for input or publication errors. Delete the temporary results directory when finished. See the [case and evidence guide](behavioral/ASSERTIONS.md) for the schema and verification limits.
+
+## Plan or run a live exercise
+
+Follow the [local exercise guide](behavioral/LIVE.md) to preview the affected cases, set up a private budget, authorize a single API test and read its report. Only an explicitly approved live run may contact the model provider.
 
 ## Check squash messages
 

@@ -1,0 +1,200 @@
+"""Preview or run one explicitly approved local behavioral exercise."""
+import argparse
+from dataclasses import asdict
+from functools import partial
+import os
+from pathlib import Path
+import re
+import signal
+import sys
+import tempfile
+import time
+
+from budget import (Budget, Policy, CONFIG, STATE, RATES, balance, check, digest, encode, approval_expiry,
+                    ensure, month, preview, private, transmit)
+from case_spec import HERE
+from exercises import Workshop, scenarios, select, REVIEWS, ROLES
+from gateway import drive
+from reports import publish, usd
+from runner import PROJECT, revision, bounded, tracked
+
+
+def git(*args, remain=None):
+    return bounded(["git", "--no-lazy-fetch", *args], cwd=PROJECT, remain=remain).decode()
+
+
+def changed(ref):
+    base = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
+    check(re.fullmatch("[0-9a-f]{40,64}", base))
+    return git("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base + "...HEAD").split("\0")
+
+
+def settings(number, policy, remain=None):
+    parts = [*HERE.glob("*.py"), HERE / "Transport.swift", HERE / "mock.sb",
+             *HERE.glob("cases/*.json"), *(HERE.parent / "routing/cases").glob("*.json")]
+    fingerprint = []
+    for path in sorted(parts):
+        if remain:
+            remain()
+        fingerprint.append((str(path.relative_to(HERE.parent)), digest(path.read_bytes())))
+    suite = digest(encode(fingerprint))
+    conditions = asdict(policy)
+    for field in ("account", "service", "monthly", "warning"):
+        del conditions[field]
+    return dict(case=number, model=policy.model, effort=policy.effort, revision=revision(remain),
+                suite=suite, conditions=digest(encode(conditions)), monthly=policy.monthly,
+                warning=policy.warning)
+
+
+def build(root, remain):
+    """Keep a stable private helper for the same reviewed source on this Mac."""
+    remain()
+    directory = root / "bin"
+    ensure(directory)
+    source = HERE / "Transport.swift"
+    helper = directory / ("transport-" + digest(source.read_bytes()))
+    if not helper.exists():
+        with tempfile.TemporaryDirectory(dir=directory) as tmp:
+            path = Path(tmp) / "transport"
+            bounded(["/usr/bin/swiftc", str(source), "-o", path], timeout=90, remain=remain,
+                    env=dict(PATH="/usr/bin:/bin", HOME=str(Path.home())))
+            path.chmod(0o700)
+            os.replace(path, helper)
+    private(helper)
+    return helper
+
+
+class Provider:
+    def __init__(self, budget, helper):
+        self.budget = budget
+        self.send = partial(transmit, budget, helper)
+
+    def __call__(self, actor, body):
+        p = self.budget.policy
+        if actor != "parent":
+            check(p.children and actor in ROLES and self.budget.plan["case"] in REVIEWS)
+        check(body["model"] == p.model and body["reasoning"]["effort"] == ROLES.get(actor, p.effort))
+        return self.budget.request(body, self.send)["output"]
+
+    def cancel(self):
+        self.budget.revoke()
+
+
+def submit(root, policy, n, code):
+    started = time.monotonic()
+    expires = approval_expiry(code)
+
+    def remaining():
+        left = min(started + policy.seconds - time.monotonic(), expires - time.time())
+        check(left > 0)
+        return left
+
+    check(sys.platform == "darwin" and not os.environ.get("CI"))
+    check(n in scenarios() and (n not in REVIEWS or policy.children))
+    remaining()
+    plan = settings(n, policy, remaining)
+    remaining()
+    check(not git("status", "--porcelain", "--", "skills", "codex", "tests/routing/cases", remain=remaining))
+    remaining()
+    with Budget(root, policy, plan, code, started=started) as budget:
+        helper = build(root, budget.remain)
+        answer, version, interrupted = "", "unknown", False
+        with tempfile.TemporaryDirectory() as tmp:
+            files = tracked(plan["revision"], budget.remain)
+            w = Workshop(scenarios()[n], Path(tmp).resolve(), files, remain=budget.remain)
+            try:
+                check(settings(n, policy, budget.remain) == plan)
+                budget.remain()
+                answer, version = drive(w, Provider(budget, helper), policy.model, policy.effort, policy.seconds,
+                                        deadline=budget.deadline)
+                check(settings(n, policy, budget.remain) == plan)
+            except (Exception, KeyboardInterrupt):
+                interrupted = True
+                budget.revoke()
+            report = w.grade(answer, interrupted)
+            meta = dict(plan, version=w.version if interrupted else version, mode="live", month=budget.period,
+                        duration_ms=int((time.monotonic()-started)*1000), calls=budget.calls,
+                        input_tokens=budget.inputs, output_tokens=budget.outputs,
+                        spent=budget.spent, held=budget.held, month_used=budget.total)
+            _, summary = publish(root, w, report, meta)
+            print(summary)
+            return 0 if report["result"] == "Passed" else 1
+
+
+# Illustrative generations, including a final answer for each participating actor.
+TURNS = {1: 2, 3: 2, 4: 8, 6: 3, 7: 9, 11: 14, 14: 4, 22: 3,
+         24: 7, 62: 5, 63: 3, 64: 2, 73: 13, 74: 11, 82: 3}
+
+
+def estimate(number, p, used):
+    count = TURNS[number]
+    actors = [count - 4, 2, 2] if number in REVIEWS else [count]
+    inputs = 3000*count + sum(750*n*(n-1)//2 for n in actors)
+    outputs = min(p.output, 300)*count
+    rate, output_rate = RATES[p.model]
+    amount = inputs*rate + outputs*output_rate + count*p.counting
+    exceeds = (2*count > p.calls or inputs + outputs > p.tokens
+               or amount > min(p.monthly-used, p.case))
+    print(f"Case {number} estimated {usd(amount)} · {len(actors)} actors · {count} generations · "
+          f"{2*count} HTTPS requests · {inputs} input and {outputs} output tokens"
+          + (" · exceeds a configured limit" if exceeds else ""))
+
+
+def main(argv=None, root=STATE, config=CONFIG):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("action", choices=("plan", "run"))
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--case", type=int, choices=list(select()))
+    which.add_argument("--all", action="store_true")
+    which.add_argument("--skill", action="append")
+    which.add_argument("--changed-since", metavar="REF")
+    parser.add_argument("--approve")
+    args = parser.parse_args(argv)
+    if args.action == "run":
+        check(args.case and args.approve)
+        return submit(root, Policy.load(config), args.case, args.approve)
+    cases = ([args.case] if args.case else
+             select(args.skill or (), changed(args.changed_since) if args.changed_since else None))
+    if not cases and args.changed_since and args.action == "plan" and not args.approve:
+        print("No live cases affected.")
+        return 0
+    check(cases)
+    check(not args.approve)
+    for n in cases:
+        print(n, scenarios()[n]["id"], "with reviewers" if n in REVIEWS else "parent only")
+    if not config.exists():
+        print("Preview only. Configure a private local policy before requesting approval.")
+        return 0
+    p = Policy.load(config)
+    used = balance(root)
+    print(f"{p.model} / {p.effort} · {month()} UTC · {usd(used)} accounted or reserved · "
+          f"{usd(max(0, p.monthly-used))} remaining")
+    if used * 1000000 >= p.monthly * p.warning:
+        print("Warning — monthly spending threshold reached.")
+    print(f"Per case including children: at most {usd(p.case)}, {min(p.seconds,900)}s, {p.tokens} tokens, "
+          f"{p.output} output per generation, {p.calls} total HTTPS requests. "
+          "No transfers after approval expires.")
+    print(f"POST https://api.openai.com/v1/responses/input_tokens (allowance {usd(p.counting)} per call)"
+          " and /v1/responses. No GitHub connections.")
+    print("Assume 3k ordinary input + 750 tokens of history per prior exchange for each actor, "
+          f"{min(p.output,300)} output per generation, counting fees included. Actual usage varies.")
+    for number in cases:
+        estimate(number, p, used)
+    print("Verify standard global pricing before approval. Reviewed instructions and synthetic tool "
+          "interactions go to the listed endpoints. No raw client payloads.")
+    if args.case:
+        check(args.case not in REVIEWS or p.children)
+        if args.case in REVIEWS:
+            print("Additional actors:", ", ".join(f"{k} / {v}" for k, v in ROLES.items()))
+        plan = settings(args.case, p)
+        print("Revision", plan["revision"], "suite", plan["suite"])
+        print("One-use approval reference (15 minutes):", preview(p, plan))
+    return 0
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        sys.exit(main())
+    except (Exception, KeyboardInterrupt):
+        sys.exit("Blocked: check local configuration, authorization, budget, isolation and prerequisites.")

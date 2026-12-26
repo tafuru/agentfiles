@@ -32,8 +32,80 @@ class Blocked(Exception):
     """Only fixed diagnostics may reach the console."""
 
 
+def bounded(command, *, remain=None, timeout=10, data=None, **options):
+    """Interrupt a fixed local setup command when the shared case stops."""
+    end = time.monotonic() + timeout
+
+    def left():
+        own = end - time.monotonic()
+        if remain:
+            own = min(own, remain())
+        if own <= 0:
+            raise Blocked("Setup deadline reached")
+        return own
+
+    left()
+    with subprocess.Popen(command, stdin=subprocess.PIPE if data else subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          close_fds=True, **options) as proc:
+        try:
+            while True:
+                try:
+                    out, _ = proc.communicate(data, timeout=min(left(), 0.1))
+                    break
+                except subprocess.TimeoutExpired:
+                    data = None
+            left()
+            if proc.returncode:
+                raise Blocked("Setup command failed")
+            return out
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def tracked(commit, remain=None):
+    """One immutable batch from the reviewed tree. No working files or symlinks."""
+    prefix = ["git", "--no-lazy-fetch"]
+    rows = bounded(prefix + ["ls-tree", "-rzl", commit, "--", "skills", "codex/AGENTS.md", "codex/agents"],
+                   cwd=PROJECT, remain=remain)
+    entries = []
+    for row in rows.split(b"\0"):
+        if not row:
+            continue
+        meta, name = row.split(b"\t", 1)
+        mode, kind, oid, size = meta.split()
+        path = Path(name.decode())
+        if (mode not in (b"100644", b"100755") or kind != b"blob" or ".." in path.parts
+                or path.is_absolute() or not 0 <= int(size) <= 65536):
+            raise Blocked("Unsupported fixture entry")
+        if ((path.parts[0] == "skills" and path.suffix in (".md", ".yaml"))
+                or path == Path("codex/AGENTS.md") or path.match("codex/agents/*.toml")):
+            entries.append((str(path), oid, int(size)))
+    if not entries or sum(row[2] for row in entries) > 8*MAX_BODY:
+        raise Blocked("Invalid fixture size")
+    payload = b"".join(oid + b"\n" for _, oid, _ in entries)
+    batch = bounded(prefix + ["cat-file", "--batch"], data=payload, cwd=PROJECT, remain=remain)
+    files = {}
+    start = 0
+    for name, oid, size in entries:
+        header = oid + b" blob " + str(size).encode() + b"\n"
+        if not batch.startswith(header, start):
+            raise Blocked("Invalid batch header")
+        start += len(header)
+        files[name] = batch[start:start + size].decode()
+        start += size
+        if batch[start:start + 1] != b"\n":
+            raise Blocked("Invalid batch size")
+        start += 1
+    if start != len(batch):
+        raise Blocked("Invalid batch")
+    return files
+
+
 @contextmanager
-def environment():
+def environment(resources=None, remain=None):
     with tempfile.TemporaryDirectory(prefix="agentfiles-", dir="/private/tmp" if sys.platform == "darwin" else None) as tmp:
         root = Path(tmp).resolve()
         home = root / "home"
@@ -42,18 +114,13 @@ def environment():
         for directory in (codex, work, root / "tmp"):
             directory.mkdir(parents=True)
         (work / "README.md").write_text("# Synthetic workspace\n")
-        # Read tracked blobs, never untracked files, local settings or symlink targets.
-        files = subprocess.check_output(
-            ["git", "--no-lazy-fetch", "ls-tree", "-rz", "HEAD", "--", "skills", "codex/AGENTS.md", "codex/agents"],
-            cwd=PROJECT, stderr=subprocess.DEVNULL, timeout=10)
-        for entry in files.split(b"\0"):
-            if not entry:
-                continue
-            meta, name = entry.split(b"\t", 1)
-            mode, kind, oid = meta.split()
-            path = Path(os.fsdecode(name))
-            if mode not in (b"100644", b"100755") or kind != b"blob" or ".." in path.parts:
-                raise Blocked("Unsupported fixture entry")
+        files = tracked("HEAD", remain) if resources is None else resources
+        for name, text in files.items():
+            if remain:
+                remain()
+            path = Path(name)
+            if path.is_absolute() or ".." in path.parts:
+                raise Blocked("Unsupported fixture path")
             if path.parts[0] == "skills" and path.suffix in (".md", ".yaml"):
                 dest = home / ".agents" / path
             elif path == Path("codex/AGENTS.md") or path.match("codex/agents/*.toml"):
@@ -61,8 +128,7 @@ def environment():
             else:
                 continue
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(subprocess.check_output(["git", "--no-lazy-fetch", "cat-file", "blob", oid.decode()],
-                                                     cwd=PROJECT, stderr=subprocess.DEVNULL, timeout=10))
+            dest.write_text(text)
         if not (codex / "AGENTS.md").is_file():
             raise Blocked("Missing shared instructions")
         yield root, dict(HOME=str(home), CODEX_HOME=str(codex), TMPDIR=str(root / "tmp") + "/",
@@ -186,29 +252,43 @@ def sandbox(binary, root, port):
             "-D", f"PORT={port}", "-f", str(HERE / "mock.sb"), str(binary)]
 
 
-def receive(child, timeout):
+def receive(child, timeout, stop=None):
     deadline = time.monotonic() + timeout
     output = bytearray()
     limit = 2 * 1024 * 1024
     while True:
         remaining = deadline - time.monotonic()
-        if remaining <= 0 or not select.select([child.stdout], [], [], remaining)[0]:
+        if stop is not None and stop.is_set():
+            raise Blocked("CLI cancelled")
+        if remaining <= 0:
             raise subprocess.TimeoutExpired(child.args, timeout)
+        wait = remaining if stop is None else min(remaining, 0.1)
+        if not select.select([child.stdout], [], [], wait)[0]:
+            continue
         data = os.read(child.stdout.fileno(), min(65536, limit + 1 - len(output)))
         if not data:
-            child.wait(timeout=max(0, deadline - time.monotonic()))
+            while child.poll() is None:
+                if stop is not None and stop.is_set():
+                    raise Blocked("CLI cancelled")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(child.args, timeout)
+                try:
+                    child.wait(timeout=min(remaining, 0.1))
+                except subprocess.TimeoutExpired:
+                    continue
             return bytes(output)
         output.extend(data)
         if len(output) > limit:
             raise Blocked("CLI output exceeds the observation limit")
 
 
-def execute(command, root, env, timeout):
+def execute(command, root, env, timeout, *, stop=None):
     with subprocess.Popen(command, cwd=root / "workspace", env=env, close_fds=True,
                           start_new_session=True,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
         try:
-            output = receive(child, timeout)
+            output = receive(child, timeout) if stop is None else receive(child, timeout, stop)
             return child.returncode, output
         finally:
             if child.poll() is None:
@@ -243,9 +323,8 @@ def metadata(path):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
-def revision():
-    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=PROJECT,
-                                   stderr=subprocess.DEVNULL, timeout=5).decode().strip()
+def revision(remain=None):
+    return bounded(["git", "rev-parse", "HEAD"], cwd=PROJECT, remain=remain, timeout=5).decode().strip()
 
 
 def smoke(observe=False):
