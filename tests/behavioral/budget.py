@@ -1,4 +1,5 @@
 """Explicit one-case consent and a shared, crash-conservative monthly ledger."""
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -179,7 +180,7 @@ class Budget:
         self.started = started
         self.root, self.policy, self.plan, self.code = root, policy, plan, code
         self.usage = root / "usage"
-        self.calls = self.tokens = self.spent = self.held = 0
+        self.calls = self.tokens = 0
         self.stop = False
         self.cancel = threading.Event()
         self.inputs = self.outputs = 0
@@ -204,26 +205,43 @@ class Budget:
         try:
             private(self.usage / "lock")
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self.path = self.usage / (self.period + ".json")
-            self.data = ledger(self.root, self.period)
-            self.auth = self.code.split(".")[-1]
-            check(self.auth not in self.data["used"] and len(self.data["used"]) < 10000)
-            self.data["used"].append(self.auth)
-            self.deadline = min(self.deadline, time.monotonic() + self.expiry - time.time())
-            self.remain()
-            self.active = self.usage / "active"
-            self.ticket = self.usage / "ticket"
-            self.ticket.unlink(missing_ok=True)
-            self.save(None)
-            replace(self.active, self.auth.encode())
+            # A helper may still own the last dispatch after its parent exited.
+            with self.dispatch_guard(wait=False):
+                self.path = self.usage / (self.period + ".json")
+                self.data = ledger(self.root, self.period)
+                self.start_spent, self.start_held = self.data["spent"], self.data["held"]
+                self.auth = self.code.split(".")[-1]
+                check(self.auth not in self.data["used"] and len(self.data["used"]) < 10000)
+                self.data["used"].append(self.auth)
+                self.deadline = min(self.deadline, time.monotonic() + self.expiry - time.time())
+                self.remain()
+                self.active = self.usage / "active"
+                self.ticket = self.usage / "ticket"
+                self.ticket.unlink(missing_ok=True)
+                self.save(None)
+                replace(self.active, self.auth.encode())
             return self
         except BaseException:
             os.close(self.lock)
             raise
 
+    @contextmanager
+    def dispatch_guard(self, *, wait):
+        # Never replace or unlink this file. The Swift helper locks the same inode.
+        path = self.usage / "dispatch.lock"
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        try:
+            private(path)
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+            yield
+        finally:
+            os.close(fd)
+
     def revoke(self):
+        # Wake the transport supervisor before waiting for a dispatch in progress.
         self.cancel.set()
-        self.active.unlink(missing_ok=True)
+        with self.dispatch_guard(wait=True):
+            self.active.unlink(missing_ok=True)
 
     def __exit__(self, *args):
         self.stop = True
@@ -233,9 +251,29 @@ class Budget:
         finally:
             os.close(self.lock)
 
-    def save(self, pending):
-        self.data["pending"] = pending
-        replace(self.path, encode(self.data))
+    def save(self, pending, *, spent=0, held=0):
+        updated = dict(self.data, pending=pending, spent=self.data["spent"] + spent,
+                       held=self.data["held"] + held)
+        try:
+            replace(self.path, encode(updated))
+        except BaseException:
+            self.stop = True
+            # Directory synchronization can fail after the replacement succeeded.
+            if ledger(self.root, self.period) == updated:
+                self.data = updated
+            raise
+        self.data = updated
+
+    def verify_balance(self):
+        check(ledger(self.root, self.period) == self.data)
+
+    @property
+    def spent(self):
+        return self.data["spent"] - self.start_spent
+
+    @property
+    def held(self):
+        return self.data["held"] - self.start_held
 
     @property
     def total(self):
@@ -259,9 +297,7 @@ class Budget:
                       month=self.period, endpoint=op, service=p.service, account=p.account,
                       serial=secrets.token_hex(16), amount=ceiling, body=digest(encode(payload)))
         raw = encode(ticket)
-        self.data["held"] += ceiling
-        self.held += ceiling
-        self.save(digest(raw))
+        self.save(digest(raw), held=ceiling)
         replace(self.ticket, raw)
         self.calls += 1
         try:
@@ -270,14 +306,14 @@ class Budget:
         finally:
             self.ticket.unlink(missing_ok=True)
 
-    def settle(self, upper, actual):
-        integer(actual)
-        self.data["held"] -= upper
-        self.held -= upper
-        self.data["spent"] += actual
-        self.spent += actual
-        self.save(None)
-        check(actual <= upper)
+    def settle(self, upper, actual, *, inputs=0, outputs=0):
+        integer(actual, 0, upper)
+        check(0 <= upper <= self.held)
+        # Verified usage is observable even if the ledger cannot be synchronized.
+        self.inputs += inputs
+        self.outputs += outputs
+        self.tokens += inputs + outputs
+        self.save(None, held=-upper, spent=actual)
 
     def request(self, payload, sender):
         p = self.policy
@@ -296,10 +332,14 @@ class Budget:
             body = dict(payload, max_output_tokens=p.output, store=False, service_tier="default",
                         parallel_tool_calls=False)
             result = self.transfer("generate", body, upper, sender)
+            # A rejected response must leave both the hold and usage counters intact.
+            check(result["status"] == "completed" and result["model"] == p.model
+                  and result.get("service_tier") == "default")
             usage = result["usage"]
-            check(result["model"] == p.model and result.get("service_tier", "default") == "default")
-            n = integer(usage["input_tokens"], 1)
-            m = integer(usage["output_tokens"])
+            n = integer(usage["input_tokens"], inputs, inputs)
+            m = integer(usage["output_tokens"], 0, p.output)
+            if "total_tokens" in usage:
+                check(integer(usage["total_tokens"]) == n + m)
             details = usage["input_tokens_details"]
             cached = integer(details["cached_tokens"], 0, n)
             written = integer(details["cache_write_tokens"], 0, n - cached)
@@ -310,18 +350,7 @@ class Budget:
                 brief = integer(tiers["ttl_30m_tokens"], 0, written)
                 check(brief + integer(tiers["ttl_12h_tokens"]) == written)
             cost = (rate * (20*(n-cached-written) + cached + 25*brief + 50*(written-brief)) + 19)//20
-            self.tokens += n + m
-            self.inputs += n
-            self.outputs += m
-            actual = cost + m*out_rate
-            if actual > upper:
-                self.data["held"] += actual - upper
-                self.held += actual - upper
-                self.save(None)
-            check(n == inputs and m <= p.output and result["status"] == "completed")
-            if "total_tokens" in usage:
-                check(integer(usage["total_tokens"]) == n + m)
-            self.settle(upper, actual)
+            self.settle(upper, cost + m*out_rate, inputs=n, outputs=m)
             return result
         except BaseException:
             self.stop = True

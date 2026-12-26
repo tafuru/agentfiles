@@ -71,7 +71,7 @@ class Costs(unittest.TestCase):
                 self.assertNotIn("max_output_tokens", body)
                 return dict(object="response.input_tokens", input_tokens=1000)
             self.assertEqual(balance(self.root), 101000)
-            return dict(model=self.policy.model, status="completed", usage=USAGE)
+            return dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE)
 
         with self.lease() as b:
             b.request({"input": []}, send)
@@ -130,7 +130,7 @@ class Costs(unittest.TestCase):
                 if op == "count":
                     return dict(object="response.input_tokens", input_tokens=1000)
                 self.assertTrue(b.warning)
-                return dict(model=self.policy.model, status="completed",
+                return dict(model=self.policy.model, service_tier="default", status="completed",
                             usage=dict(USAGE, output_tokens=1980))
             b.request({}, receive)
             self.assertTrue(b.warning)
@@ -159,7 +159,7 @@ class Costs(unittest.TestCase):
             def send(op, body, ticket):
                 if op == "count":
                     return dict(object="response.input_tokens", input_tokens=1000)
-                return dict(model=self.policy.model, status="completed", usage={})
+                return dict(model=self.policy.model, service_tier="default", status="completed", usage={})
             with self.assertRaises((Blocked, KeyError)):
                 b.request({}, send)
             self.assertEqual(balance(self.root), 101000)

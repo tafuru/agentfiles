@@ -24,18 +24,38 @@ func require(_ ok: Bool) {
     if !ok { exit(1) }
 }
 
-func readPrivate(_ path: String) -> Data {
+func openPrivate(_ path: String) -> Int32 {
     let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
     var info = stat()
     require(fd >= 0 && fstat(fd, &info) == 0 && info.st_uid == getuid()
             && info.st_mode & 0o077 == 0 && info.st_mode & S_IFMT == S_IFREG
             && info.st_nlink == 1 && info.st_size <= 1_048_576)
-    let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    return fd
+}
+
+func readPrivate(_ path: String) -> Data {
+    let file = FileHandle(fileDescriptor: openPrivate(path), closeOnDealloc: true)
     return file.readDataToEndOfFile()
 }
 
 #if SYNTHETIC
 let root = CommandLine.arguments[1]
+let mode = CommandLine.arguments.count == 3 ? CommandLine.arguments[2] : "ok"
+
+func mark(_ name: String) {
+    require(FileManager.default.createFile(atPath: root + "/" + name, contents: nil))
+}
+
+func pauseAt(_ phase: String) {
+    if mode != phase { return }
+    mark(phase)
+    for _ in 0..<800 {
+        if access(root + "/proceed", F_OK) == 0 { return }
+        usleep(10000)
+    }
+    exit(5)
+}
+
 #else
 let root = FileManager.default.homeDirectoryForCurrentUser.path + "/.local/state/agentfiles/behavioral"
 #endif
@@ -67,8 +87,17 @@ while true {
     input.append(part)
 }
 require(ticket.body == hash(input))
-require(["count", "generate"].contains(ticket.endpoint) && authorized())
+require(["count", "generate"].contains(ticket.endpoint))
+
+// A restarted broker must not replace this ticket between the check and unlink.
+let dispatchLock = openPrivate(dir + "dispatch.lock")
+require(flock(dispatchLock, LOCK_EX | LOCK_NB) == 0)
+require(authorized() && readPrivate(path) == raw)
+#if SYNTHETIC
+pauseAt("consume")
+#endif
 require(unlink(path) == 0)
+require(flock(dispatchLock, LOCK_UN) == 0)
 
 final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     // URLSession serializes these delegate callbacks.
@@ -101,7 +130,7 @@ final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
 #if SYNTHETIC
 // The test-only build cannot consult Keychain or use a routable URL.
 let scheme = "fixture"
-let mode = CommandLine.arguments.count == 3 ? CommandLine.arguments[2] : "ok"
+mark("lookup")
 let token = "synthetic-placeholder"
 let bytes = Data(token.utf8)
 if mode == "expire" {
@@ -188,8 +217,23 @@ if mode == "redirect" {
     require(declined.wait(timeout: .now() + 1) == .success)
 }
 #endif
+
+// Serialize final authorization and dispatch with lease revocation and restart.
+// Release before waiting for a response. A submitted task can incur a charge.
+#if SYNTHETIC
+pauseAt("before")
+#endif
+require(flock(dispatchLock, LOCK_EX | LOCK_NB) == 0)
 require(authorized())
+#if SYNTHETIC
+pauseAt("checked")
+mark("calling")
+#endif
 task.resume()
+#if SYNTHETIC
+mark("resumed")
+#endif
+require(close(dispatchLock) == 0)
 guard receiver.done.wait(timeout: .now() + 90) == .success, receiver.ok,
       receiver.data.range(of: bytes) == nil else { exit(3) }
 FileHandle.standardOutput.write(receiver.data)

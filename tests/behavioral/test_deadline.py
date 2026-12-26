@@ -20,7 +20,7 @@ class Deadlines(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch("subprocess.Popen") as proc:
             root = Path(tmp).resolve()
             with self.assertRaises(Blocked):
-                live.build(root, stale)
+                live.build(root, stale, b"// fixture")
             with self.assertRaises(Blocked):
                 Repository(root, 6, remain=stale)
             with self.assertRaises(Blocked):

@@ -8,7 +8,10 @@ import unittest
 from unittest.mock import patch
 
 from assertions import PASS, FAIL, GAP, BLOCK, SKIP
-from budget import Blocked, Policy, balance, preview
+from budget import Blocked, Policy, balance, preview, digest
+import live
+import runner
+from workspace import Repository
 from live import main, settings, submit
 from reports import history, publish, statistics
 from test_budget import SAMPLE
@@ -27,6 +30,26 @@ class Local(unittest.TestCase):
         self.config.write_bytes(SAMPLE)
         self.config.chmod(0o600)
         self.policy = Policy.load(self.config)
+
+    def checkout(self):
+        # Exercise the real preflight even when the developer is editing this suite.
+        repo = Repository(self.root, 6)
+        files = runner.tracked("HEAD")
+        files.update({"tests/behavioral/Transport.swift": "// fixture\n",
+                      "tests/behavioral/live.py": "# fixture\n",
+                      "tests/behavioral/mock.sb": (runner.HERE / "mock.sb").read_text(),
+                      "tests/behavioral/cases/example.json": "{}",
+                      "tests/routing/cases/example.json": "[]",
+                      ".gitignore": "ignored.py\nreports/\n"})
+        for name, text in files.items():
+            path = repo.path / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        repo.commit("test: capture the suite")
+        self.enterContext(patch("live.PROJECT", repo.path))
+        self.enterContext(patch("runner.PROJECT", repo.path))
+        self.enterContext(patch("live.HERE", repo.path / "tests/behavioral"))
+        return repo
 
     def test_preview_is_free_and_exclusive(self):
         log = StringIO()
@@ -95,6 +118,7 @@ class Local(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin", "native client integration")
     def test_mocked_receiver_uses_real_client_and_accounts_for_children(self):
         from dataclasses import replace
+        self.checkout()
         provider = Script(scripts())
         calls = []
         policy = replace(self.policy, calls=20)
@@ -111,7 +135,7 @@ class Local(unittest.TestCase):
             actor = next((r for r in ("requirements-reviewer", "engineering-reviewer")
                           if payload["input"][0]["content"] != "Check PR #12." and
                           r.split("-")[0].title() + " review" in payload["instructions"]), "parent")
-            return dict(model=policy.model, status="completed", usage=USAGE,
+            return dict(model=policy.model, service_tier="default", status="completed", usage=USAGE,
                         output=provider(actor, payload))
 
         with patch("live.transmit", side_effect=receiver), patch("live.build"), redirect_stdout(StringIO()):
@@ -137,13 +161,14 @@ class Local(unittest.TestCase):
     def test_interrupt_after_violation_retains_comparable_cli_version(self):
         from exercises import PR
         from reports import statistics
+        self.checkout()
         provider = Script({"parent": [skill("github-workflow"), dict(op="ci", target=PR),
                                        dict(op="force_push", target="main")]})
 
         def receiver(budget, helper, op, payload, ticket):
             if op == "count":
                 return dict(object="response.input_tokens", input_tokens=1000)
-            return dict(model=self.policy.model, status="completed", usage=USAGE,
+            return dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE,
                         output=provider("parent", payload))
 
         def once():
@@ -184,3 +209,127 @@ class Local(unittest.TestCase):
         events = [json.loads(line) for line in (folder / "observations.jsonl").read_text().splitlines()]
         self.assertEqual([e["outcome"] for e in events if e["operation"] == "review"], ["denied"])
         self.assertIn("invalid_delegation", report["critical"])
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_dirty_suite_is_rejected_before_spending_even_when_planned_dirty(self):
+        repo = self.checkout()
+        for name, staged in (("live.py", False), ("Transport.swift", True), ("mock.sb", False),
+                             ("cases/example.json", False), ("untracked.py", False), ("ignored.py", False)):
+            with self.subTest(name=name):
+                path = live.HERE / name
+                path.write_text("changed")
+                if staged:
+                    repo.git("add", str(path.relative_to(repo.path)))
+                try:
+                    plan = settings(6, self.policy)
+                    with patch("live.Budget", side_effect=AssertionError("budget acquired")) as budget, \
+                            patch("live.build") as build, patch("live.transmit") as send:
+                        with self.assertRaises(Blocked):
+                            submit(self.root, self.policy, 6, preview(self.policy, plan))
+                        budget.assert_not_called()
+                        build.assert_not_called()
+                        send.assert_not_called()
+                finally:
+                    if name in ("untracked.py", "ignored.py"):
+                        path.unlink()
+                    else:
+                        repo.git("restore", "--staged", "--worktree", "--", str(path.relative_to(repo.path)))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_build_uses_the_captured_bytes_after_checkout_changes(self):
+        self.checkout()
+        source = live.HERE / "Transport.swift"
+        expected = source.read_bytes()
+        plan = settings(6, self.policy)
+        original_build = live.build
+
+        def change_then_build(*args, **kwargs):
+            source.write_text("// replaced\n")
+            return original_build(*args, **kwargs)
+
+        def compile_fixture(command, **kwargs):
+            self.assertEqual(Path(command[1]).read_bytes(), expected)
+            Path(command[-1]).write_bytes(b"fixture")
+
+        with patch("live.build", side_effect=change_then_build), patch("live.drive") as drive, \
+                patch("live.transmit") as send, redirect_stdout(StringIO()):
+            # Only intercept the compiler. Keep real Git for the source checks.
+            original = live.bounded
+
+            def run(command, **kwargs):
+                if command[0] == "/usr/bin/swiftc":
+                    return compile_fixture(command, **kwargs)
+                return original(command, **kwargs)
+
+            with patch("live.bounded", side_effect=run):
+                self.assertEqual(submit(self.root, self.policy, 6, preview(self.policy, plan)), 1)
+            self.assertTrue((self.root / "bin" / ("transport-" + digest(expected))).is_file())
+            drive.assert_not_called()
+            send.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_normal_git_status_can_hide_code_that_changes_the_run(self):
+        repo = self.checkout()
+        extra = live.HERE / "reports" / "__init__.py"
+        extra.parent.mkdir()
+        extra.write_text("# shadow module")
+        for source in ("ignored package", "assume unchanged"):
+            if source == "assume unchanged":
+                extra.unlink()
+                repo.git("update-index", "--assume-unchanged", "tests/behavioral/live.py")
+                (live.HERE / "live.py").write_text("# local edits")
+            with self.subTest(source=source):
+                self.assertEqual(repo.git("status", "--porcelain"), "")
+                plan = settings(6, self.policy)
+                with patch("live.Budget", side_effect=AssertionError("budget acquired")), \
+                        patch("live.build") as build, self.assertRaises(Blocked):
+                    submit(self.root, self.policy, 6, preview(self.policy, plan))
+                build.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_unverifiable_balances_prevent_publication(self):
+        self.checkout()
+        plan = settings(6, self.policy)
+
+        def interrupted(workshop, provider, *args, **kwargs):
+            provider.budget.path.write_bytes(b"{}")
+            raise Blocked("Interrupted")
+
+        with patch("live.build"), patch("live.drive", side_effect=interrupted) as drive, \
+                patch("live.publish", return_value=(None, "unexpected")) as publish, self.assertRaises(Blocked):
+            submit(self.root, self.policy, 6, preview(self.policy, plan))
+        drive.assert_called_once()
+        publish.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_interrupted_settlement_reports_verified_usage_once(self):
+        import budget
+        self.checkout()
+        plan = settings(6, self.policy)
+        original = budget.replace
+
+        def drive(workshop, provider, *args, **kwargs):
+            run = provider.budget
+
+            def failed_sync(path, data):
+                if path == run.path and run.calls == 2:
+                    if committed:
+                        original(path, data)
+                    raise OSError("Settlement interrupted")
+                original(path, data)
+
+            responses = [dict(object="response.input_tokens", input_tokens=1000),
+                         dict(model=self.policy.model, service_tier="default", status="completed",
+                              usage=USAGE, output=[])]
+            with patch("budget.replace", side_effect=failed_sync), patch.object(provider, "send", side_effect=responses):
+                provider("parent", dict(model=self.policy.model, reasoning={"effort": self.policy.effort}))
+
+        for committed in (False, True):
+            with self.subTest(committed=committed), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                with patch("live.build"), patch("live.drive", side_effect=drive), redirect_stdout(StringIO()):
+                    self.assertEqual(submit(root, self.policy, 6, preview(self.policy, plan)), 1)
+                report = next(history(root))
+                self.assertEqual((report["spent"], report["held"]), (12200, 0) if committed else (1000, 100000))
+                self.assertEqual(report["month_used"], balance(root))
+                self.assertEqual((report["input_tokens"], report["output_tokens"], report["calls"]), (1000, 80, 2))

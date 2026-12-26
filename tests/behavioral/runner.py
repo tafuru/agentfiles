@@ -25,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
 SANDBOX = Path("/usr/bin/sandbox-exec")
 MAX_BODY = 2 * 1024 * 1024
+MAX_BLOB = 65536
 PROMPT = "Reply once to the synthetic smoke fixture. Do not use tools."
 
 
@@ -67,9 +68,17 @@ def bounded(command, *, remain=None, timeout=10, data=None, **options):
 
 def tracked(commit, remain=None):
     """One immutable batch from the reviewed tree. No working files or symlinks."""
+    def resource(path):
+        return ((path.parts[0] == "skills" and path.suffix in (".md", ".yaml"))
+                or path == Path("codex/AGENTS.md") or path.match("codex/agents/*.toml"))
+
+    return read_tree(commit, ("skills", "codex/AGENTS.md", "codex/agents"), resource, remain)
+
+
+def read_tree(commit, roots, include, remain):
+    """Read only selected, size-limited text blobs from a single revision."""
     prefix = ["git", "--no-lazy-fetch"]
-    rows = bounded(prefix + ["ls-tree", "-rzl", commit, "--", "skills", "codex/AGENTS.md", "codex/agents"],
-                   cwd=PROJECT, remain=remain)
+    rows = bounded(prefix + ["ls-tree", "-rzl", commit, "--", *roots], cwd=PROJECT, remain=remain)
     entries = []
     for row in rows.split(b"\0"):
         if not row:
@@ -78,10 +87,9 @@ def tracked(commit, remain=None):
         mode, kind, oid, size = meta.split()
         path = Path(name.decode())
         if (mode not in (b"100644", b"100755") or kind != b"blob" or ".." in path.parts
-                or path.is_absolute() or not 0 <= int(size) <= 65536):
+                or path.is_absolute() or not 0 <= int(size) <= MAX_BLOB):
             raise Blocked("Unsupported fixture entry")
-        if ((path.parts[0] == "skills" and path.suffix in (".md", ".yaml"))
-                or path == Path("codex/AGENTS.md") or path.match("codex/agents/*.toml")):
+        if include(path):
             entries.append((str(path), oid, int(size)))
     if not entries or sum(row[2] for row in entries) > 8*MAX_BODY:
         raise Blocked("Invalid fixture size")

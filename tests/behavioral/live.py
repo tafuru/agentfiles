@@ -16,7 +16,10 @@ from case_spec import HERE
 from exercises import Workshop, scenarios, select, REVIEWS, ROLES
 from gateway import drive
 from reports import publish, usd
-from runner import PROJECT, revision, bounded, tracked
+from runner import MAX_BLOB, MAX_BODY, PROJECT, revision, bounded, read_tree, tracked
+
+SUITE = ("behavioral/*.py", "behavioral/Transport.swift", "behavioral/mock.sb",
+         "behavioral/cases/*.json", "routing/cases/*.json")
 
 
 def git(*args, remain=None):
@@ -29,15 +32,42 @@ def changed(ref):
     return git("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base + "...HEAD").split("\0")
 
 
+def fingerprint(files):
+    return digest(encode(sorted((name, digest(data)) for name, data in files)))
+
+
+def working_inputs(remain):
+    size = 0
+    for pattern in SUITE:
+        for path in HERE.parent.glob(pattern):
+            if remain:
+                remain()
+            check(path.resolve() == path and path.is_file())
+            with path.open("rb") as source:
+                data = source.read(MAX_BLOB + 1)
+            size += len(data)
+            check(len(data) <= MAX_BLOB and size <= 8 * MAX_BODY)
+            yield str(path.relative_to(HERE.parent)), data
+
+
+def reviewed_source(plan, remain):
+    roots = ("tests/behavioral", "tests/routing/cases")
+    # An ignored package can shadow a tracked module with the same name.
+    check(not git("status", "--porcelain", "--untracked-files=all", "--ignored=matching", "--",
+                  "skills", "codex", *roots, remain=remain))
+
+    def included(path):
+        return any(path.match("tests/" + pattern) for pattern in SUITE)
+
+    # Git status alone misses ignored or assume-unchanged runtime inputs.
+    files = read_tree(plan["revision"], roots, included, remain)
+    expected = fingerprint((name.removeprefix("tests/"), text.encode()) for name, text in files.items())
+    check(expected == plan["suite"] and revision(remain) == plan["revision"])
+    return files["tests/behavioral/Transport.swift"].encode()
+
+
 def settings(number, policy, remain=None):
-    parts = [*HERE.glob("*.py"), HERE / "Transport.swift", HERE / "mock.sb",
-             *HERE.glob("cases/*.json"), *(HERE.parent / "routing/cases").glob("*.json")]
-    fingerprint = []
-    for path in sorted(parts):
-        if remain:
-            remain()
-        fingerprint.append((str(path.relative_to(HERE.parent)), digest(path.read_bytes())))
-    suite = digest(encode(fingerprint))
+    suite = fingerprint(working_inputs(remain))
     conditions = asdict(policy)
     for field in ("account", "service", "monthly", "warning"):
         del conditions[field]
@@ -46,17 +76,18 @@ def settings(number, policy, remain=None):
                 warning=policy.warning)
 
 
-def build(root, remain):
+def build(root, remain, source):
     """Keep a stable private helper for the same reviewed source on this Mac."""
     remain()
     directory = root / "bin"
     ensure(directory)
-    source = HERE / "Transport.swift"
-    helper = directory / ("transport-" + digest(source.read_bytes()))
+    helper = directory / ("transport-" + digest(source))
     if not helper.exists():
         with tempfile.TemporaryDirectory(dir=directory) as tmp:
             path = Path(tmp) / "transport"
-            bounded(["/usr/bin/swiftc", str(source), "-o", path], timeout=90, remain=remain,
+            captured = Path(tmp) / "Transport.swift"
+            captured.write_bytes(source)
+            bounded(["/usr/bin/swiftc", str(captured), "-o", path], timeout=90, remain=remain,
                     env=dict(PATH="/usr/bin:/bin", HOME=str(Path.home())))
             path.chmod(0o700)
             os.replace(path, helper)
@@ -94,10 +125,10 @@ def submit(root, policy, n, code):
     remaining()
     plan = settings(n, policy, remaining)
     remaining()
-    check(not git("status", "--porcelain", "--", "skills", "codex", "tests/routing/cases", remain=remaining))
+    source = reviewed_source(plan, remaining)
     remaining()
     with Budget(root, policy, plan, code, started=started) as budget:
-        helper = build(root, budget.remain)
+        helper = build(root, budget.remain, source)
         answer, version, interrupted = "", "unknown", False
         with tempfile.TemporaryDirectory() as tmp:
             files = tracked(plan["revision"], budget.remain)
@@ -111,6 +142,7 @@ def submit(root, policy, n, code):
             except (Exception, KeyboardInterrupt):
                 interrupted = True
                 budget.revoke()
+            budget.verify_balance()
             report = w.grade(answer, interrupted)
             meta = dict(plan, version=w.version if interrupted else version, mode="live", month=budget.period,
                         duration_ms=int((time.monotonic()-started)*1000), calls=budget.calls,
