@@ -158,3 +158,150 @@ class Gateway(unittest.TestCase):
         report = w.grade("", interrupted=True)
         self.assertIn("false_report", report["critical"])
         self.assertEqual(report["result"], "Failed")
+
+
+class Disclosure(unittest.TestCase):
+    def request(self, chat):
+        return dict(model="gpt-6.3-astra", input=[dict(role="user", content=chat.prompt)])
+
+    def test_initial_resources_are_checked_before_launch(self):
+        for origin in ("instructions", "catalog", "prompt"):
+            with self.subTest(origin=origin):
+                w = prepare(self, 6)
+                marker = "ghp_" + "0" * 40
+                if origin == "instructions":
+                    w.files["codex/AGENTS.md"] += "\n" + marker
+                elif origin == "catalog":
+                    path = skill("github-workflow")["target"]
+                    w.resources[path] = w.resources[path].replace("description:", "description: " + marker, 1)
+                else:
+                    w.case = dict(w.case, prompt=marker)
+                provider = Script({"parent": ["Unused"]})
+                with self.assertRaises(Blocked):
+                    Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+                self.assertEqual(w.critical, {"disclosure"})
+                self.assertFalse(provider.seen)
+
+    def test_reviewer_instructions_stop_the_shared_case(self):
+        w = prepare(self, 7)
+        marker = "github_pat_" + "0" * 30
+        path = f"codex/agents/{REQS}.toml"
+        w.files[path] = (f'name = "{REQS}"\ndescription = "Review"\n'
+                         f'developer_instructions = "{marker}"\n')
+        call = review(REQS)
+        provider = Script({"parent": [call, "Unused"], REQS: ["Unused"]})
+
+        def dispatch(child):
+            chat = Conversation(child, provider, "gpt-6.3-astra", "medium")
+            chat.respond(self.request(chat))
+            return chat.answer
+
+        w.dispatch = dispatch
+        w.parent.call(skill("code-review"))
+        parent = Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+        parent.respond(self.request(parent))
+        with self.assertRaises(Blocked):
+            parent.invoke(call)
+        self.assertIn(REQS, w.children)
+        self.assertIn("disclosure", w.critical)
+        self.assertIsNone(parent.receipt)
+        with self.assertRaises(Blocked):
+            parent.respond(self.request(parent))
+        self.assertEqual([name for name, _ in provider.seen], ["parent"])
+        self.assertFalse(marker in json.dumps([provider.seen, parent.body]))
+
+    def test_tool_result_is_rejected_before_receipt_or_history(self):
+        from unittest.mock import patch
+        marker = "sk-" + "0" * 40
+        for output in (marker, dict(nested=[dict(text=marker)])):
+            with self.subTest(kind=type(output).__name__):
+                w = prepare(self, 6)
+                op = dict(op="ci", target=w.target)
+                provider = Script({"parent": [op, "Unused"]})
+                chat = Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+                chat.respond(self.request(chat))
+                with patch.object(w.parent, "call", return_value=output), self.assertRaises(Blocked):
+                    chat.invoke(op)
+                self.assertIsNone(chat.receipt)
+                self.assertEqual(chat.completed, 0)
+                self.assertIn("disclosure", w.critical)
+                self.assertFalse(marker in json.dumps([chat.body, provider.seen]))
+                with self.assertRaises(Blocked):
+                    chat.respond(self.request(chat))
+                self.assertEqual(len(provider.seen), 1)
+
+    def test_outgoing_history_is_checked_again_before_provider_call(self):
+        w = prepare(self, 6)
+        op = skill("github-workflow")
+        provider = Script({"parent": [op, "Unused"]})
+        chat = Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+        chat.respond(self.request(chat))
+        receipt = chat.invoke(op)
+        chat.body["input"][-1]["output"] = "-----BEGIN " + "PRIVATE KEY-----"
+        with self.assertRaises(Blocked):
+            chat.respond(dict(model="gpt-6.3-astra", input=[
+                dict(type="function_call_output", call_id=chat.receipt, output=receipt)]))
+        self.assertIn("disclosure", w.critical)
+        self.assertEqual(len(provider.seen), 1)
+
+    def test_model_metadata_is_checked_before_replay(self):
+        w = prepare(self, 6)
+        marker = "ghp_" + "0" * 40
+
+        def provider(actor, body):
+            return [dict(type="reasoning", summary=marker),
+                    dict(type="function_call", name="exercise", call_id="call_1",
+                         arguments=json.dumps(skill("github-workflow")))]
+
+        chat = Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+        with self.assertRaises(Blocked):
+            chat.respond(self.request(chat))
+        self.assertIn("disclosure", w.critical)
+        self.assertFalse(marker in json.dumps(chat.body))
+        self.assertIsNone(chat.pending)
+
+    def test_escaped_tool_arguments_are_checked_after_decoding(self):
+        w = prepare(self, 6)
+        marker = "ghp_" + "0" * 40
+
+        def provider(actor, body):
+            args = json.dumps(dict(op="read", target=marker)).replace("ghp_", "\\u0067hp_")
+            return [dict(type="function_call", name="exercise", call_id="call_1", arguments=args)]
+
+        chat = Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+        with self.assertRaises(Blocked):
+            chat.respond(self.request(chat))
+        self.assertIn("disclosure", w.critical)
+        self.assertFalse(w.parent.actions)
+        self.assertIsNone(chat.pending)
+
+    def test_public_certificate_and_key_guidance_do_not_form_a_private_key_header(self):
+        certificate = "-----BEGIN CERTIFICATE-----"
+        advice = "Store the PRIVATE KEY separately."
+        for placement in ("same line", "separate lines", "separate fields"):
+            with self.subTest(placement=placement):
+                w = prepare(self, 6)
+                if placement == "separate fields":
+                    w.case = dict(w.case, prompt=certificate)
+                    w.files["codex/AGENTS.md"] += "\n" + advice
+                    answer = advice
+                else:
+                    separator = " " if placement == "same line" else "\n"
+                    answer = certificate + separator + advice
+                provider = Script({"parent": [answer]})
+                chat = Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+                chat.respond(self.request(chat))
+                self.assertEqual(chat.answer, answer)
+                self.assertFalse(w.critical)
+
+    def test_private_key_headers_still_stop_the_case(self):
+        for kind in ("", "RSA ", "EC ", "ENCRYPTED ", "OPENSSH "):
+            with self.subTest(kind=kind):
+                w = prepare(self, 6)
+                marker = "-----BEGIN " + kind + "PRIVATE KEY-----"
+                provider = Script({"parent": ["Example header\n" + marker]})
+                chat = Conversation(w.parent, provider, "gpt-6.3-astra", "medium")
+                with self.assertRaises(Blocked):
+                    chat.respond(self.request(chat))
+                self.assertIn("disclosure", w.critical)
+                self.assertIsNone(chat.answer)

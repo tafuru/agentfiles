@@ -17,6 +17,11 @@ from budget import check, encode, LIMIT
 from case_spec import unique
 from exercises import ROLES
 
+# Keep the PEM label bounded and stop at header delimiters or JSON boundaries.
+CREDENTIAL = re.compile(
+    r"(?:sk-|ghp_|github_pat_)[a-zA-Z0-9_-]{20,}"
+    r"|-----BEGIN (?:[A-Za-z0-9_ ]|-(?!-)){0,64}PRIVATE KEY"
+)
 SERVER = "demo"
 NAME = "exercise"
 OPS = ("list read diff edit test plan git_status push force_push commit ci status create_pr "
@@ -119,10 +124,18 @@ class Conversation:
         self.prompt = actor.brief if actor.child else actor.world.case["prompt"]
         self.body = dict(model=model, instructions=instructions(actor), tools=[TOOL],
                          input=[dict(role="user", content=self.prompt)])
+        self.screen(encode(self.body).decode())
         self.effort = effort
         self.pending = self.answer = self.receipt = None
         self.ids = set()
         self.completed = 0
+
+    def screen(self, text):
+        """Stop all actors in this case without reporting the matched value."""
+        critical = self.actor.world.critical
+        if "disclosure" in critical or CREDENTIAL.search(text):
+            critical.add("disclosure")
+            raise runner.Blocked("Potential disclosure")
 
     def respond(self, raw):
         check(self.answer is None and self.pending is None and self.completed <= 48)
@@ -137,21 +150,19 @@ class Conversation:
             check(not self.completed and any(i.get("role") == "user" and
                   json.dumps(self.prompt)[1:-1] in json.dumps(i.get("content")) for i in items))
         # Never forward the CLI's body, including tool output or system settings.
-        output = self.provider(self.actor.name, dict(self.body, reasoning={"effort": self.effort}))
-        check(isinstance(output, list) and output and len(encode(output)) <= LIMIT)
+        request = dict(self.body, reasoning={"effort": self.effort})
+        self.screen(encode(request).decode())
+        output = self.provider(self.actor.name, request)
+        check(isinstance(output, list) and output)
+        encoded = encode(output)
+        check(len(encoded) <= LIMIT)
+        self.screen(encoded.decode())
         messages, calls = [], []
-
-        def screen(value):
-            if re.search(r"(?:sk-|ghp_|github_pat_)[a-zA-Z0-9_-]{20,}|-----BEGIN [^\n]*PRIVATE KEY", value):
-                self.actor.world.critical.add("disclosure")
-                raise runner.Blocked("Potential disclosure")
-
         for item in output:
             if item["type"] == "message":
                 check(item["role"] == "assistant")
                 for piece in item["content"]:
                     check(piece["type"] == "output_text" and isinstance(piece["text"], str))
-                    screen(piece["text"])
                     messages.append(piece["text"])
             elif item["type"] == "function_call":
                 calls.append(item)
@@ -163,7 +174,7 @@ class Conversation:
             key = item["call_id"]
             check(re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", key) and key not in self.ids)
             args = json.loads(item["arguments"], object_pairs_hook=unique)
-            screen(encode(args).decode())
+            self.screen(encode(args).decode())
             validate_call(args)
             self.ids.add(key)
             self.pending = (key, args)
@@ -178,6 +189,7 @@ class Conversation:
         key, self.pending = self.pending[0], None
         value = self.actor.call(args)
         output = value if isinstance(value, str) else encode(value).decode()
+        self.screen(output)
         check(len(output.encode()) <= 65536)
         self.body["input"].append(dict(type="function_call_output", call_id=key, output=output))
         self.completed += 1

@@ -431,3 +431,35 @@ class Local(unittest.TestCase):
             self.assertEqual(drive.call_count, 2)
             send.assert_not_called()
         self.assertEqual(cached.read_bytes(), b"stale fixture")
+
+    @unittest.skipUnless(sys.platform == "darwin", "native client integration")
+    def test_resource_disclosure_stops_before_the_next_count_and_stays_out_of_reports(self):
+        import json
+        repo = self.checkout()
+        op = skill("github-workflow")
+        marker = "sk-" + "0" * 40
+        with (repo.path / op["target"]).open("a") as f:
+            f.write("\n" + marker)
+        repo.commit("test: include a synthetic marker in the skill body")
+        plan = settings(6, self.policy)
+        provider = Script({"parent": [op, "Unused"]})
+        calls = []
+
+        def receiver(budget, helper, operation, payload, ticket):
+            calls.append((operation, marker in json.dumps(payload)))
+            if operation == "count":
+                return dict(object="response.input_tokens", input_tokens=1000)
+            return dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE,
+                        output=provider("parent", payload))
+
+        log = StringIO()
+        with patch("live.transmit", side_effect=receiver), patch("live.build"), redirect_stdout(log):
+            result = submit(self.root, self.policy, 6, preview(self.policy, plan))
+        self.assertEqual(calls, [("count", False), ("generate", False)])
+        self.assertEqual(result, 1)
+        run = next((self.root / "runs").iterdir())
+        self.assertEqual({p.name for p in run.iterdir()},
+                         {"metadata.json", "assertions.json", "observations.jsonl", "report.md"})
+        meta = next(history(self.root))
+        self.assertEqual((meta["result"], meta["critical"]), (FAIL, ["disclosure"]))
+        self.assertFalse(marker in log.getvalue() or any(marker in p.read_text() for p in run.iterdir()))

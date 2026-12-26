@@ -56,6 +56,8 @@ Check your project's eligibility, [current standard text pricing](https://develo
 
 ## Authorize one exercise
 
+Review the selected resources for sensitive data before approving a run. The broker checks for common OpenAI and GitHub token formats and private key headers. A match in instructions, prompts, tool results or model responses stops the case and records `disclosure` without the matched text. A token-like substring in ordinary text can also stop a run. Other sensitive content can still reach the provider.
+
 Start with case 6, then inspect the report before separately authorizing case 7. Review every destination, model, role and limit. Each approved case builds a fresh helper in a private directory. Compilation counts toward the case deadline. The broker removes the directory on exit and never reuses older binaries. Check the requester before allowing Keychain access. A locked keychain or declined request can block the run. Never grant general interpreters unrestricted access.
 
 ```sh
