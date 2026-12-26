@@ -138,8 +138,31 @@ class Local(unittest.TestCase):
             return dict(model=policy.model, service_tier="default", status="completed", usage=USAGE,
                         output=provider(actor, payload))
 
-        with patch("live.transmit", side_effect=receiver), patch("live.build"), redirect_stdout(StringIO()):
+        # Replace the checkout profile after the last pre-launch settings check.
+        path = live.HERE / "mock.sb"
+        approved = path.read_text()
+        drive, execute = live.drive, runner.execute
+        launches = []
+
+        def swap(*args, **kwargs):
+            path.write_text("(version 1)\n(deny default)\n")
+            try:
+                return drive(*args, **kwargs)
+            finally:
+                path.write_text(approved)
+
+        def launch(command, *args, **kwargs):
+            inline = "-p" in command and command[command.index("-p") + 1] == approved
+            launches.append(inline and "-f" not in command)
+            if not launches[-1]:
+                raise Blocked("Unexpected sandbox policy")
+            return execute(command, *args, **kwargs)
+
+        with patch("live.transmit", side_effect=receiver), patch("live.build"), redirect_stdout(StringIO()), \
+                patch("runner.HERE", live.HERE), patch("live.drive", side_effect=swap), \
+                patch("runner.execute", side_effect=launch):
             result = submit(self.root, policy, plan["case"], preview(policy, plan))
+        self.assertEqual(launches, [True] * 4)  # Version probe, parent and both reviewers.
         self.assertEqual(len(calls), 18)
         self.assertEqual(result, 0)
         self.assertEqual(balance(self.root), 9*12200)

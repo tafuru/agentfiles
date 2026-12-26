@@ -297,7 +297,8 @@ def endpoint(chat):
             thread.join()
 
 
-def drive(workshop, provider, model, effort, seconds, *, deadline=None):
+def drive(workshop, provider, model, effort, seconds, *, profile, deadline=None):
+    check(isinstance(profile, str) and profile.strip())
     check(sys.platform == "darwin" and runner.SANDBOX.is_file() and shutil.which("codex"))
     check(model in ("gpt-6.3-astra", "gpt-6.2-sol") and effort in ("low", "medium", "high", "xhigh"))
     binary = Path(shutil.which("codex")).resolve()
@@ -338,7 +339,7 @@ default_tools_approval_mode = "approve"
 tool_timeout_sec = {seconds}
 '''
             Path(env["CODEX_HOME"], "config.toml").write_text(config)
-            base = runner.sandbox(binary, root, api.server_port)
+            base = runner.sandbox(binary, root, api.server_port, profile=profile)
             if version is None:
                 code, raw = runner.execute(base + ["--version"], root, env, min(remaining(), 5), stop=stop)
                 match = re.fullmatch(rb"codex(?:-cli)? ([0-9.a-z-]{1,64})", raw.strip())

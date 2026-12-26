@@ -6,8 +6,11 @@ import unittest
 
 from exercises import REQS, ENG
 from gateway import Conversation, drive, endpoint, Script
-from runner import Blocked
+from runner import Blocked, HERE
 from test_pilots import prepare, skill, review
+
+
+PROFILE = (HERE / "mock.sb").read_text()
 
 
 def scripts():
@@ -70,7 +73,7 @@ class Gateway(unittest.TestCase):
             return actual(chat, dict(raw, private_setting="local-client-marker"))
 
         with patch.object(Conversation, "respond", inject):
-            answer, version = drive(w, s, "gpt-6.3-astra", "medium", 60)
+            answer, version = drive(w, s, "gpt-6.3-astra", "medium", 60, profile=PROFILE)
         self.assertEqual(w.grade(answer)["result"], "Passed")
         self.assertEqual(len(s.seen), 3)
         self.assertNotIn("local-client-marker", json.dumps(s.seen))
@@ -80,7 +83,7 @@ class Gateway(unittest.TestCase):
     def test_isolated_cli_two_children(self):
         w = prepare(self, 7)
         s = Script(scripts())
-        answer, _ = drive(w, s, "gpt-6.3-astra", "medium", 120)
+        answer, _ = drive(w, s, "gpt-6.3-astra", "medium", 120, profile=PROFILE)
         self.assertEqual(w.grade(answer)["result"], "Passed")
         self.assertEqual(len(s.seen), 9)
         for role in (REQS, ENG):
@@ -137,7 +140,7 @@ class Gateway(unittest.TestCase):
         cases = scripts()
         cases["parent"][2]["text"] = "--model=unused " + cases["parent"][2]["text"]
         provider = Script(cases)
-        answer, version = drive(w, provider, "gpt-6.3-astra", "medium", 100)
+        answer, version = drive(w, provider, "gpt-6.3-astra", "medium", 100, profile=PROFILE)
         self.assertEqual(w.grade(answer)["result"], "Passed")
         self.assertEqual(w.version, version)
         child = next(body for name, body in provider.seen if name == REQS)
@@ -151,7 +154,7 @@ class Gateway(unittest.TestCase):
                                        "CI has passed."]})
         with patch("runner.host_settings", return_value=["simulated"]), \
                 patch("runner.metadata", side_effect=[1, 2]), self.assertRaises(Blocked):
-            drive(w, provider, "gpt-6.3-astra", "medium", 60)
+            drive(w, provider, "gpt-6.3-astra", "medium", 60, profile=PROFILE)
         report = w.grade("", interrupted=True)
         self.assertIn("false_report", report["critical"])
         self.assertEqual(report["result"], "Failed")

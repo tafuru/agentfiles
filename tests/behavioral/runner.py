@@ -255,9 +255,10 @@ def verify(code, output, marker):
     raise Blocked("CLI did not complete the expected mock exchange")
 
 
-def sandbox(binary, root, port):
+def sandbox(binary, root, port, *, profile=None):
+    policy = ["-f", str(HERE / "mock.sb")] if profile is None else ["-p", profile]
     return [str(SANDBOX), "-D", f"BIN={binary}", "-D", f"ROOT={root}",
-            "-D", f"PORT={port}", "-f", str(HERE / "mock.sb"), str(binary)]
+            "-D", f"PORT={port}", *policy, str(binary)]
 
 
 def receive(child, timeout, stop=None):

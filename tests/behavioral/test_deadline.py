@@ -45,7 +45,8 @@ class Deadlines(unittest.TestCase):
                 patch("runner.execute", return_value=(1, b"")) as invoke, patch("gateway.endpoint") as endpoint:
             endpoint.return_value.__enter__.return_value.server_port = 8123
             with self.assertRaises(Blocked):
-                gateway.drive(w, gateway.Script({}), "gpt-6.3-astra", "medium", 1, deadline=deadline)
+                gateway.drive(w, gateway.Script({}), "gpt-6.3-astra", "medium", 1,
+                              profile=(runner.HERE / "mock.sb").read_text(), deadline=deadline)
             invoke.assert_not_called()
 
     def test_one_git_batch_is_reused_across_fresh_homes(self):

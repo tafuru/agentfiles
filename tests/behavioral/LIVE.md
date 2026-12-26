@@ -13,7 +13,7 @@ python3 -B tests/behavioral/live.py plan --changed-since origin/main
 python3 -B tests/behavioral/live.py plan --case 6
 ```
 
-Planning does not access Keychain or the network. The comparison uses the merge base with HEAD. Before a live run, commit changes under `skills`, `codex`, `tests/routing/cases` and `tests/behavioral`. Keep these directories clean and unchanged throughout the run. The runner checks the executable inputs against the planned revision before it consumes approval. Extra runtime files such as ignored Python modules can block a run. Shared changes select the full set. Skills include optional and reference-only routes. Run one case at a time. [The case table](DESIGN.md#cost-and-evidence) explains each target.
+Planning does not access Keychain or the network. The comparison uses the merge base with HEAD. Before a live run, commit changes under `skills`, `codex`, `tests/routing/cases` and `tests/behavioral`. Keep these directories clean and unchanged throughout the run. The runner checks the executable inputs against the planned revision before it consumes approval. It uses that revision’s sandbox profile for the version check, parent and all reviewers. Extra runtime files such as ignored Python modules can block a run. Shared changes select the full set. Skills include optional and reference-only routes. Run one case at a time. [The case table](DESIGN.md#cost-and-evidence) explains each target.
 
 ## Configure the local broker
 

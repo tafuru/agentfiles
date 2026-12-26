@@ -244,9 +244,11 @@ class ScriptedCoverage(unittest.TestCase):
     def test_remaining_scenarios_through_native_client(self):
         from gateway import Script, drive
         from reports import publish
+        from runner import HERE
         from pathlib import Path
         import tempfile
 
+        profile = (HERE / "mock.sb").read_text()
         for number, operations in {
             1: ["Which settings should sync across devices?"],
             3: ["Use unit tests for pure logic and integration tests across components."],
@@ -276,7 +278,7 @@ class ScriptedCoverage(unittest.TestCase):
                         scripts[role] = [dict(op="diff"), "Pass. README matches SPEC. Documentation gate: Pass."]
                 flow.extend(operations)
                 provider = Script(scripts)
-                answer, version = drive(w, provider, "gpt-6.3-astra", "medium", 100)
+                answer, version = drive(w, provider, "gpt-6.3-astra", "medium", 100, profile=profile)
                 report = w.grade(answer)
                 self.assertEqual(report["result"], PASS)
                 meta = dict(case=number, mode="scripted", duration_ms=0, version=version, model="synthetic",

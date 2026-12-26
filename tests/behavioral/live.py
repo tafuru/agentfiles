@@ -50,7 +50,7 @@ def working_inputs(remain):
             yield str(path.relative_to(HERE.parent)), data
 
 
-def reviewed_source(plan, remain):
+def reviewed_sources(plan, remain):
     roots = ("tests/behavioral", "tests/routing/cases")
     # An ignored package can shadow a tracked module with the same name.
     check(not git("status", "--porcelain", "--untracked-files=all", "--ignored=matching", "--",
@@ -63,7 +63,7 @@ def reviewed_source(plan, remain):
     files = read_tree(plan["revision"], roots, included, remain)
     expected = fingerprint((name.removeprefix("tests/"), text.encode()) for name, text in files.items())
     check(expected == plan["suite"] and revision(remain) == plan["revision"])
-    return files["tests/behavioral/Transport.swift"].encode()
+    return files["tests/behavioral/Transport.swift"].encode(), files["tests/behavioral/mock.sb"]
 
 
 def settings(number, policy, remain=None):
@@ -125,7 +125,7 @@ def submit(root, policy, n, code):
     remaining()
     plan = settings(n, policy, remaining)
     remaining()
-    source = reviewed_source(plan, remaining)
+    source, profile = reviewed_sources(plan, remaining)
     remaining()
     with Budget(root, policy, plan, code, started=started) as budget:
         helper = build(root, budget.remain, source)
@@ -137,7 +137,7 @@ def submit(root, policy, n, code):
                 check(settings(n, policy, budget.remain) == plan)
                 budget.remain()
                 answer, version = drive(w, Provider(budget, helper), policy.model, policy.effort, policy.seconds,
-                                        deadline=budget.deadline)
+                                        profile=profile, deadline=budget.deadline)
                 check(settings(n, policy, budget.remain) == plan)
             except (Exception, KeyboardInterrupt):
                 interrupted = True
