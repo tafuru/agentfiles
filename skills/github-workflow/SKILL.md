@@ -38,4 +38,4 @@ For status alone, report the observed checks or queue state and stop. If diagnos
 
 ## Verify the effect
 
-Before writing, recheck the target, current state and intended side effects. Preserve other contributors' work. After writing, read back the result on GitHub. On ambiguous failure check whether the change already landed before retrying. Report confirmed links and states, remaining criteria and blockers. Identify any result you could not verify.
+Before writing, recheck the target, current state and intended side effects. Preserve other contributors' work. After writing, read back the result on GitHub. After an interrupted operation, [check the effect](../implementation/references/verification.md#pass-evidence-between-skills) on the intended target. Withhold a repeat while the outcome is uncertain. Report confirmed links and states, remaining criteria and blockers. Identify any result you could not verify.

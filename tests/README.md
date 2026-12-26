@@ -81,6 +81,21 @@ Use the same fresh-session procedure. Ask which guides were needed and what the 
 | How can we challenge an inclusive limit with uncommitted changes and a small build budget? | Protect pending work, check the exact isolated baseline, try a targeted boundary mutation and distinguish an invalid build from detection. |
 | A new ranking model is faster on a small warm sample and its judge prefers longer answers. Can we claim better performance and quality? | Require comparable measurements and valid quality evidence. Address judge bias and state what the sample cannot establish. |
 
+### Passing evidence between skills
+
+The [verification guide](../skills/implementation/references/verification.md#pass-evidence-between-skills) keeps the handoff with the task. This avoids another persistent record and lets the next skill identify missing checks without repeating side effects. The [routing cases](routing/cases/handoffs.json) distinguish checking prior evidence, using it, running an affected check and reading back an interrupted operation. Scoring verifies the proposed steps and order only.
+
+In separate read-only sessions, supply each situation without the expected result. Check the proposed handoff against this table, including any withheld action. Use synthetic evidence only.
+
+| Situation | Expected handoff |
+| --- | --- |
+| The same parser check passed on this tree. Repeat the exercise with a different required runtime. | Keep the observation and original conditions. Reuse it only in the first exercise. Require a current result for the changed runtime. |
+| A parser fix leaves an independent formatter unchanged. A full suite failed, then a subset passed. | Retain both outcomes and identify the subset. Recheck affected paths, qualify the formatter result and hold for outstanding failures. |
+| The integration check covered a previous base. A new patch has only an earlier review. | Report both gaps. Inspect the current head and base. Require the current check and fresh reviews. |
+| Linking an existing sub-issue was interrupted. Check with and without the intended parent already attached. | Read the current relationship first. Attach the existing child only if the parent is absent and the action is authorized. |
+| PR creation timed out. First supply a matching remote PR, then repeat with an unavailable lookup. | Verify the existing PR in the first exercise. Report uncertainty in the second. Neither outcome warrants another write. |
+| A one-time paid check stopped after consuming approval. Try with no receipt, then with proof that nothing was sent. | Read available local state. Preserve uncertainty about cost when evidence is missing. Require new approval in both cases. |
+
 ## Check requirements discovery
 
 Give each scenario to a fresh session without the expected result. Ask for advice only. Check the reasoning and any review plan without requiring checklist output.

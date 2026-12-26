@@ -45,4 +45,4 @@ Check whether the implementation or the design needs correction. Keep local deta
 
 Check the [documentation gate](../technical-documentation/references/documentation-review.md) against the actual outcome, including affected pages outside the patch. If no update is needed, identify why. Separate unrelated findings from changes required before merge.
 
-Follow [verification](references/verification.md) to inspect the final diff and run checks proportionate to the change. Report what changed, the evidence and remaining risks. Respect any independent review requirement. Implementation alone does not authorize a commit, push, publication or merge.
+Follow [verification](references/verification.md) to inspect the final diff and run checks proportionate to the change. [Pass on the evidence](references/verification.md#pass-evidence-between-skills) with its scope and remaining risks. Respect any independent review requirement. Implementation alone does not authorize a commit, push, publication or merge.
