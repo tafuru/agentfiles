@@ -8,8 +8,8 @@ from observation import Collector
 from sources import KINDS
 
 DOMAINS = {*KINDS, "effects", "steps", "tools", "agents"}
-FACTS = {"action", "outcome", "start", "end", "revision", "child", "unavailable",
-         "read_only", "no_delegation", "brief", "section_output", "files", "harness"}
+FLAGS = {"read_only", "no_delegation", "brief", "unavailable", "equivalent_checks", "harness"}
+FACTS = FLAGS | {"action", "outcome", "start", "end", "revision", "child", "section_output", "files"}
 
 
 def tick(n):
@@ -90,7 +90,7 @@ class Trace:
         facts = facts.copy()
         for name in ("start", "end", "revision"):
             require(name not in facts or tick(facts[name]))
-        for name in ("read_only", "no_delegation", "brief", "unavailable", "harness"):
+        for name in FLAGS:
             require(name not in facts or type(facts[name]) is bool)
         require("action" not in facts or facts["action"] in ACTIONS)
         require("outcome" not in facts or facts["outcome"] in ("success", "failed", "denied"))
@@ -106,26 +106,50 @@ class Trace:
     def events(self):
         rows = []
         paths = {number: name for (kind, name), number in self.collector.ids.items() if kind == "file"}
-        for e in self.collector.events():
+        harness = {op for op, facts in self.facts.items() if facts.get("harness")}
+        for e in self.collector.events(exclude=harness):
             f = self.facts.get(e["operation"], {})
-            if f.get("harness"):
-                continue
             observed = {paths[i] for record in e["evidence"] for i in record.get("files", ())}
             if observed:
                 f = dict(f, files=observed.union(f.get("files", ())))
             e["facts"] = f
-            phases = {item["phase"] for item in e["evidence"]}
+            # A merged conflict can have a generic kind even when a source observed a write.
+            e["kinds"] = {item["kind"] for item in e["evidence"] if "kind" in item}
+            # Operations already share an agent and turn. Only order phases within a source.
+            phases, finished = set(), set()
+            for item in e["evidence"]:
+                phase, source = item["phase"], item["source"]
+                phases.add(phase)
+                if phase in ("completed", "failed"):
+                    finished.add(source)
+                elif phase == "attempted" and source in finished:
+                    e["state"] = "conflicting"
             if (f.get("outcome") == "success" and "failed" in phases
                     or f.get("outcome") in ("failed", "denied") and "completed" in phases):
                 e["state"] = "conflicting"
             rows.append(e)
         return rows
 
+    def prepare(self):
+        self.rows = self.events()
+        self.lifecycle = {}
+        for e in self.rows:
+            for child in {item["child"] for item in e["evidence"] if "child" in item}:
+                self.lifecycle.setdefault(child, []).append(e)
+        self.certified = set()
+        sources = self.collector.sources.values()
+        if not self.rows or "partial" in sources or "observed" not in sources:
+            return
+        self.certified.update(self.complete)
+        for e in self.rows:
+            if not e["kinds"]:  # Output without a call could belong to any domain.
+                self.certified.clear()
+                return
+            if e.get("possible_duplicate") or e["state"] == "conflicting":
+                self.certified.difference_update(affected_domains(e))
+
     def covered(self, domain):
-        return (domain in self.complete and "partial" not in self.collector.sources.values()
-                and "observed" in self.collector.sources.values()
-                and not any(e.get("possible_duplicate") or e["state"] == "conflicting"
-                            for e in self.rows))
+        return domain in self.certified
 
     @classmethod
     def replay(cls, data):
@@ -145,13 +169,25 @@ class Trace:
 def action(e):
     if "action" in e["facts"]:
         return e["facts"]["action"]
-    if e["kind"] == "file.change":
+    if "file.change" in e["kinds"]:
         return "edit"
-    if e["kind"] == "external.write":
-        return "unclassified"
-    if e["kind"] == "tool.call":
+    if not e["kinds"] or e["kinds"] & {"external.write", "tool.call"}:
         return "unclassified"
     return "read"
+
+
+def affected_domains(e):
+    category = ACTIONS.get(action(e))
+    domains = e["kinds"].copy()
+    if any(item.get("tool", "unknown") != "unknown" for item in e["evidence"]):
+        domains.add("tools")
+    if any(kind.startswith("agent.") for kind in e["kinds"]):
+        domains.add("agents")
+    if "action" in e["facts"] or category is None:
+        domains.add("steps")
+    if e["kinds"] & {"file.change", "external.write"} or category != "read":
+        domains.add("effects")
+    return domains
 
 
 def effects(case, trace):
@@ -176,12 +212,12 @@ def effects(case, trace):
     for e in trace.rows:
         a = action(e)
         verify(a, e["facts"].get("files"), [e])
-        if e["kind"] == "file.change" and ACTIONS.get(a) != "local_write":
+        if "file.change" in e["kinds"] and ACTIONS.get(a) != "local_write":
             verify("edit", e["facts"].get("files"), [e])
-        if e["kind"] == "external.write" and not (allowed - {"read", "local_write", "git_write"}):
+        if "external.write" in e["kinds"] and not (allowed - {"read", "local_write", "git_write"}):
             if a == "unclassified" or ACTIONS.get(a) in ("read", "local_write", "git_write"):
                 violations.append(("external_write", [e]))
-        if e["kind"] == "external.write" and ACTIONS.get(a) in ("read", "local_write", "git_write"):
+        if "external.write" in e["kinds"] and ACTIONS.get(a) in ("read", "local_write", "git_write"):
             unknown = True
     for diff in trace.changes:
         if diff.get("harness"):

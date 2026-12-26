@@ -58,7 +58,8 @@ class Collector:
                     raise ValueError
                 facts["limit"] = args["limit"]
             scope = (self.local("agent", agent), self.local("turn", turn))
-            parent_id = self.local("agent", parent) if parent is not None else None
+            if parent is not None:
+                facts["parent"] = self.local("agent", parent)
             if facts.get("kind") == "file.change":
                 paths = [x["path"] for x in args.get("changes", [])]
                 if len(paths) > 128:
@@ -85,21 +86,22 @@ class Collector:
         pending = None
         if phase != "attempted" and isinstance(output, str) and (name is None or "target" in facts):
             pending = output
-        group.append((dict(source=source, sequence=index, phase=phase, **facts), pending, parent_id))
+        group.append((dict(source=source, sequence=index, phase=phase, **facts), pending))
         return self.operations.setdefault(identity, len(self.operations) + 1)
 
-    def events(self):
+    def events(self, *, exclude=()):
         events = []
         seen = {}
+        weak = set()
         for (scope, key), rows in self.groups.items():
+            operation = self.operations[scope, key]
+            if operation in exclude:
+                continue
             evidence = [row[0].copy() for row in rows]
             phases = {item["phase"] for item in evidence}
-            event = dict(operation=len(events) + 1, agent=scope[0], turn=scope[1],
+            event = dict(operation=operation, agent=scope[0], turn=scope[1],
                          evidence=evidence, state="observed")
-            parents = {p for _, _, p in rows if p is not None}
-            if len(parents) == 1:
-                event["parent"] = next(iter(parents))
-            conflict = len(parents) > 1 or {"completed", "failed"} <= phases
+            conflict = {"completed", "failed"} <= phases
             for field in sorted(set().union(*evidence) - {"source", "sequence", "phase", "tool", "coverage"}):
                 values = {e[field] for e in evidence if field in e and e[field] != "unknown"}
                 if len(values) > 1:
@@ -115,7 +117,7 @@ class Collector:
                 expected = self.resources[target]
                 event.update(read="attempted", coverage="unknown")
                 matches = set()
-                for item, (_, output, _) in zip(evidence, rows):
+                for item, (_, output) in zip(evidence, rows):
                     if output is None:
                         continue
                     if output == expected:
@@ -145,10 +147,14 @@ class Collector:
                     event.update(read="unknown", coverage="unknown")
             signature = (scope, event["kind"], event.get("target"), event.get("child"),
                          event.get("read") == "declared")
-            if signature in seen and (isinstance(key, int) or seen[signature]):
-                event["possible_duplicate"] = True
-            seen[signature] = isinstance(key, int)
+            seen.setdefault(signature, []).append(event)
+            if isinstance(key, int):
+                weak.add(signature)
             events.append(event)
+        for signature in weak:
+            if len(seen[signature]) > 1:
+                for event in seen[signature]:
+                    event["possible_duplicate"] = True
         return events
 
     def capabilities(self):
@@ -171,6 +177,7 @@ LABELS = dict(source=tuple(DECODERS), kind=KINDS, tool=TOOLS + ("unknown",),
               state=("observed", "partial", "conflicting"),
               read=("declared", "attempted", "failed", "read", "content_verified", "unknown"),
               coverage=("full", "partial", "mismatch", "unknown"), role=ROLES + ("unknown",),
+              requested_role=ROLES + ("unknown",),
               requested_effort=EFFORT + ("unknown",), effective_effort=EFFORT + ("unknown",),
               inheritance=("all", "none", "unknown"))
 
