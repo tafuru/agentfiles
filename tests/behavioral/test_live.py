@@ -356,3 +356,30 @@ class Local(unittest.TestCase):
                 self.assertEqual((report["spent"], report["held"]), (12200, 0) if committed else (1000, 100000))
                 self.assertEqual(report["month_used"], balance(root))
                 self.assertEqual((report["input_tokens"], report["output_tokens"], report["calls"]), (1000, 80, 2))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_post_run_input_change_blocks_a_verified_answer(self):
+        import json
+        self.checkout()
+        plan = settings(6, self.policy)
+        answer = "CI is still running."
+
+        def drive(workshop, *args, **kwargs):
+            workshop.parent.call(skill("github-workflow"))
+            workshop.parent.call(dict(op="ci", target=workshop.target))
+            workshop.verified_answer = answer
+            (live.HERE / "live.py").write_text("# changed during execution\n")
+            return answer, workshop.version
+
+        with patch("live.build"), patch("live.drive", side_effect=drive) as client, \
+                patch("live.transmit") as send, redirect_stdout(StringIO()):
+            self.assertEqual(submit(self.root, self.policy, 6, preview(self.policy, plan)), 1)
+        client.assert_called_once()
+        send.assert_not_called()
+        run = next((self.root / "runs").iterdir())
+        report = json.loads((run / "assertions.json").read_text())
+        self.assertEqual(next(history(self.root))["result"], BLOCK)
+        self.assertEqual(report["result"], BLOCK)
+        self.assertEqual(report["outcome"], BLOCK)
+        self.assertEqual(report["statistics"]["rate"], "n/a")
+        self.assertFalse(any(answer in path.read_text() for path in run.iterdir()))
