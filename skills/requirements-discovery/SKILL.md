@@ -43,7 +43,7 @@ Pick the open decision that most affects the remaining choices. Prefer a concret
 
 ## Review Comprehensive requirements
 
-Before finalizing Comprehensive requirements, give a fresh `requirements-reviewer` the proposed outcomes, evidence, constraints and classifications. Follow the [reviewer dispatch and fallback guidance](../code-review/references/reviewers.md#dispatch-settings) for this role alone. Request a read-only check for omissions, consequential assumptions, unsupported exclusions and unresolved blockers. Give the reviewer no other reviews or preferred verdict.
+Before finalizing Comprehensive requirements, send a fresh `requirements-reviewer` a [discovery brief](../code-review/references/reviewers.md#brief-for-each-reviewer) with the proposed outcomes, evidence, constraints and classifications. Follow the [reviewer dispatch and fallback guidance](../code-review/references/reviewers.md#dispatch-settings) for this role alone. Request a read-only check for omissions, consequential assumptions, unsupported exclusions and unresolved blockers. Give the reviewer no other reviews or preferred verdict.
 
 Resolve findings against evidence and bring remaining choices back one at a time. Recheck material revisions independently. If independent review is unavailable, disclose the gap and keep dependent work pending. This check neither triggers nor replaces design or patch review.
 

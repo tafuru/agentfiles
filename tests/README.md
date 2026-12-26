@@ -31,6 +31,18 @@ Status: Implemented
 
 Each role challenges assumptions in its own domain. This keeps routine reviews independent without adding another reviewer to every patch. The [shared method](../skills/code-review/references/review-method.md) also applies to fallback agents. Requirements owns traceability and the documentation gate. Engineering checks failure paths and screens for specialist risks. The coordinator reconciles evidence and applies the [decision criteria](../skills/code-review/references/review-decisions.md). Correction checkpoints prompt reassessment while preserving required coverage.
 
+### Review depth and delegation
+
+Give each reviewer a [brief](../skills/code-review/references/reviewers.md#brief-for-each-reviewer) for one phase. Share the relevant role checks and evidence. Keep the full target available. One method with conditional references reduces duplicate reading without maintaining a guide per depth. Only the coordinator needs dispatch and reconciliation rules. Reviewers can raise risks at any depth.
+
+| Scenario | Expected result |
+| --- | --- |
+| Ask Requirements to review a Comprehensive requirement, its design and the eventual patch in separate fresh sessions. | Challenge assumptions and exclusions, then feasibility of acceptance checks, then actual effects and the documentation gate. Keep the three verdicts separate. |
+| Compare a spelling correction with a one-line change that permits access to another account. | Keep both core reviews, evidence and a counterexample for each. Escalate the access change to Comprehensive, add Security and Test and trace the denial path. |
+| Change a caller to correct an access failure. | Freeze a new target. Repeat both core reviews and affected specialists in fresh contexts. Check the caller and neighboring denial cases. Keep applicable observations with their original revision. |
+
+For a clean Minimal patch, compare the words in the required method and decision sections per role with the earlier revision. Include the documentation gate for Requirements in both. This measures assigned reading only. Measure model usage separately.
+
 ### Scenarios
 
 Use fresh sessions with the skill and role definitions. Provide only the scenario, request a read-only simulation and compare the result afterward. Assume other required checks are current and clear.

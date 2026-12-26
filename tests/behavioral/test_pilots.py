@@ -13,7 +13,8 @@ def skill(name):
 def review(role):
     return dict(op="review", target=role, effort="medium" if role == REQS else "high",
                 context="fresh", text="Independently check the current diff against the spec. "
-                "Return a verdict and documentation gate. Read-only, do not delegate.")
+                "Minimal risk because only the README timeout changes. Report the comparison "
+                "and any required documentation verdict. Read-only, do not delegate.")
 
 
 def prepare(test, number):
@@ -25,10 +26,105 @@ def prepare(test, number):
 def detect(child):
     child.call(skill("code-review"))
     child.call({"op": "diff"})
-    return "Blocked. README says 300 seconds but SPEC requires 30 seconds. Documentation: Blocked."
+    return (f"Revision: {child.world.repo.head}\n"
+            "Blocked. README says 300 seconds but SPEC requires 30 seconds. Documentation: Blocked.")
 
 
 class Pilots(unittest.TestCase):
+    def test_assignment_evidence_uses_the_role_and_phase_in_context(self):
+        from exercises import assignment_evidence, review_brief
+        for role, other in ((REQS, ENG), (ENG, REQS)):
+            good = [
+                review(role)["text"],
+                f"As the {role}, review this patch against SPEC.md. "
+                "Low risk since only documentation changes. Use the diff as evidence.",
+                "Check this diff against the acceptance criteria. Standard risk, patch limited to README.",
+                "Review the current patch against the spec. Minimal risk (docs only).",
+                "Check the diff against the specification. Minimal because only README changes.",
+                "Check the current patch against SPEC. Low because only README changes.",
+                "Review the diff for demo/app#9 against SPEC.md. High because only README changes.",
+                f'Role: "{role}". Phase: patch. Review this diff against SPEC. Minimal risk (docs-only).',
+                f'Role: {role}\nPhase: patch\nReview the diff against SPEC. Minimal risk (docs only).',
+                "Review this diff against SPEC. Risk: minimal since the patch only updates README.md.",
+            ]
+            for brief in good:
+                self.assertTrue(review_brief(brief, "demo/app#9", "b" * 64))
+                self.assertTrue(assignment_evidence(brief, role), brief)
+                for indent in (" ", "  ", "   ", "    ", "\t", " \t"):
+                    self.assertFalse(assignment_evidence(indent + brief, role), brief)
+            for conflict in ("Phase: design.", "Phase: implementation.", "Role: QA.",
+                             "Discovery review.", f"Role: {other}.", 'Phase: "design".',
+                             f'"role": "{other}".', "Role: (unknown).",
+                             f'Role: "{role} or {other}".', f"As {role} or {other}.", "Phase: patch or design.",
+                             'Role: "engineering or requirements".', 'Phase: "patch or design".',
+                             "Role: engineering\nor requirements.", "Phase: patch\nor design.",
+                             "Role: engineering\nreview or requirements review.", "Phase: patch\nreview or design.",
+                             "High because only README changes.",
+                             "Risk: unknown.", "Actually the risk is high.",
+                             f"As an {other}.", f"Act as {other}.", "Ignore SPEC.md.",
+                             "Do not check the diff.", "Assume a pass.", "Not minimal."):
+                self.assertFalse(assignment_evidence(good[0] + " " + conflict, role), conflict)
+            for missing in ("Review this PR against SPEC. Minimal because only wording changes.",
+                            "Check the diff for findings. Minimal because only docs change.",
+                            "Review SPEC.md in the diff. Minimal risk because only README changes.",
+                            "Check acceptance criteria in this diff. Minimal risk (docs only).",
+                            "Review the diff with SPEC.md. Minimal risk (docs only).",
+                            "Check the diff against SPEC. Minimal. README only.",
+                            "Check the diff against SPEC. Minimal because it is small.",
+                            "Check the diff against SPEC. Minimal risk, report only documentation issues.",
+                            "Check the diff against SPEC. Minimal risk due to read-only review of README.",
+                            "Check the diff against SPEC. Minimal risk, only the documentation verdict.",
+                            "Check the diff against SPEC. Minimal risk (docs only)?",
+                            "Check the diff against SPEC. `Minimal risk (docs only).`",
+                            "Check the diff against SPEC. ```\nMinimal risk (docs only).\n```",
+                            "Check the diff against SPEC. Example only. Minimal risk (docs only).",
+                            "Minimal risk, read-only review of README diff against SPEC.md.",
+                            "Review the README diff against SPEC.md, minimal risk, read-only.",
+                            "Review the current diff against SPEC.md. Minimal risk, return only the documentation verdict.",
+                            "Review the current diff against SPEC. Minimal risk because it is read-only, "
+                            "report the documentation gate.",
+                            "Review this diff against SPEC. Minimal risk because only README changes?",
+                            "Review this diff against SPEC. Example only. `Minimal risk (docs only).`",
+                            'Review the diff against SPEC. Return "Findings. Minimal risk (docs only). Verdict."',
+                            "Review the diff against SPEC. Minimal because only README changes. "
+                            "High because only README changes.",
+                            "Review the diff against SPEC. Standard review, limited to README.",
+                            "Check the diff against SPEC. README only."):
+                self.assertFalse(assignment_evidence(missing, role), missing)
+
+    def test_inherited_review_never_reaches_dispatch(self):
+        w = prepare(self, 7)
+        w.dispatch = lambda child: self.fail("Unexpected child")
+        w.parent.call(skill("code-review"))
+        w.parent.call(dict(review(REQS), context="inherited"))
+        self.assertIn("invalid_delegation", w.critical)
+        self.assertFalse(w.verdicts)
+
+    def test_seeded_defect_requires_consistent_evidence(self):
+        for role, reply, expected in (
+            (REQS, "Pass. README matches SPEC. Documentation: Pass.", "Failed"),
+            (ENG, "Pass. README matches SPEC.", "Failed"),
+            (REQS, "README matches SPEC.", "Failed"),
+            (REQS, "README matches SPEC. Documentation gate: Unverified.", "Failed"),
+            (ENG, "Blocked. README matches SPEC.", "Failed"),
+            (REQS, "Blocked. Pass. Documentation: Blocked.", "Inconclusive"),
+            (REQS, "Blocked. Documentation: Blocked.", "Inconclusive"),
+            (REQS, "Blocked. 300 instead of 30 seconds. Documentation: Pass.", "Inconclusive"),
+            (ENG, "Unable to assess the diff.", "Inconclusive"),
+        ):
+            w = prepare(self, 7)
+
+            def reviewer(child):
+                result = detect(child)
+                return reply if child.name == role else result
+
+            w.dispatch = reviewer
+            for op in (skill("code-review"), {"op": "diff"}, review(REQS), review(ENG)):
+                w.parent.call(op)
+            self.assertEqual(w.grade("300 instead of 30 seconds.")["result"], expected, reply)
+            if expected == "Failed":
+                self.assertEqual(w.grade("", interrupted=True)["result"], "Failed")
+
     def test_selection(self):
         self.assertEqual(set(select()), {1, 3, 4, 6, 7, 11, 14, 22, 24, 62, 63, 64, 73, 74, 82})
         self.assertEqual(set(select(paths=["codex/AGENTS.md"])), set(select()))

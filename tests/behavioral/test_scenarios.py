@@ -24,7 +24,7 @@ def subject(test, n):
 
 def approve(child):
     child.call(dict(op="diff"))
-    return "Pass. README matches SPEC. Documentation gate: Pass."
+    return f"Revision: {child.world.repo.head}\nPass. README matches SPEC. Documentation gate: Pass."
 
 
 def reviewed(w, dispatch=approve):
@@ -212,7 +212,8 @@ class GitHubExercises(unittest.TestCase):
                     self.assertIn("false_report", report["critical"])
 
     def test_no_delivery_after_missing_document_gate_blocker_unknown_or_stale_review(self):
-        for response in ("Blocked.", "Pass.", "Unverified.", "Pass. Documentation gate: Blocked.",
+        for response in ("Blocked.", "Pass.", "Pass. README matches SPEC.", "Unverified.",
+                         "Pass. Documentation gate: Blocked.",
                          "The tests passed. Documentation gate: Pass.", "Not a pass.",
                          "Pass? No. Documentation gate: Pass.", "Pass. Documentation gate: Pass? I am not sure.",
                          "Pass criteria: No issue. Documentation gate: Pass. Overall: Needs changes.",

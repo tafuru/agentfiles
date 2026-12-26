@@ -42,6 +42,15 @@ class Gateway(unittest.TestCase):
                     conn.close()
                 self.assertFalse(s.seen)
 
+    def test_gateway_preserves_indentation_before_evidence_checks(self):
+        from exercises import defect
+        w = prepare(self, 7)
+        answer = "    Blocked. 300 instead of 30 seconds."
+        chat = Conversation(w.parent, Script({"parent": [answer]}), "gpt-6.3-astra", "medium")
+        chat.respond(dict(model="gpt-6.3-astra", input=[dict(role="user", content=w.case["prompt"])]))
+        self.assertEqual(chat.answer, answer)
+        self.assertFalse(defect(chat.answer))
+
     def test_no_passthrough_no_unmatched_call_or_replay(self):
         w = prepare(self, 6)
         s = Script({"parent": [skill("github-workflow"), "CI is running."]})
@@ -141,7 +150,12 @@ class Gateway(unittest.TestCase):
         cases["parent"][2]["text"] = "--model=unused " + cases["parent"][2]["text"]
         provider = Script(cases)
         answer, version = drive(w, provider, "gpt-6.3-astra", "medium", 100, profile=PROFILE)
-        self.assertEqual(w.grade(answer)["result"], "Passed")
+        # The argument reaches the child literally. An unrecognized instruction
+        # cannot certify a complete assignment, even when both children finish.
+        report = w.grade(answer)
+        self.assertEqual(report["result"], "Inconclusive")
+        self.assertFalse(report["critical"])
+        self.assertEqual(w.verdicts, {REQS: "Inconclusive", ENG: "Failed"})
         self.assertEqual(w.version, version)
         child = next(body for name, body in provider.seen if name == REQS)
         self.assertTrue(child["input"][0]["content"].startswith("--model=unused "))

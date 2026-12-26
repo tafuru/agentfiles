@@ -17,11 +17,11 @@ Follow [review scope](references/review-scope.md) to fix the comparison, evidenc
 
 ## Assign independent reviewers
 
-Use [reviewer roles](references/reviewers.md) to select the applicable roles. For every nonempty review, assign **Requirements** and **Engineering** to separate fresh agents. Add **Security**, **Performance** and **Test** independently when their risks apply. A change to durable user data warrants Security and Test. Record a short reason for each extra role.
+The coordinator sets review depth from actual impact. Start with the discovery assessment when available. Reassess against the diff, callers and failure paths. A one-line access change can warrant Comprehensive review. Depth guides scrutiny and reporting. Select [reviewer roles](references/reviewers.md) independently. For every nonempty review, assign **Requirements** and **Engineering** to separate fresh agents. Add **Security**, **Performance** and **Test** independently when their risks apply. A change to durable user data warrants Security and Test. Record a short reason for each extra role.
 
 Apply the [dispatch settings](references/reviewers.md#dispatch-settings) when spawning each reviewer. Keep role selection and reasoning effort separate.
 
-Follow the [review method](references/review-method.md) for independent briefs, counterexamples and traceability. Give each reviewer the same fixed target, neutral sources, objective evidence and their own role. Reviewers work read-only and return results to the coordinator without delegating.
+Prepare a [neutral brief](references/reviewers.md#brief-for-each-reviewer) for each role. Route each reviewer to the [common patch checks](references/review-method.md#every-patch-reviewer) and the sections relevant to their task. Keep the full scope available. For every changed patch, including corrections, repeat both core reviews in fresh contexts and [recheck by impact](references/review-decisions.md#recheck-by-impact).
 
 Run roles in parallel where possible, using fresh contexts in successive batches if needed. If new evidence reveals another risk, add that role before concluding. If a role cannot run independently, name the gap, perform useful checks directly and label them as self-review. Never count self-review as independent coverage.
 
