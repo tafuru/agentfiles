@@ -5,7 +5,7 @@ import re
 
 from case_spec import ACTIONS, names, require
 from observation import Collector
-from sources import KINDS
+from sources import DECODERS, KINDS
 
 DOMAINS = {*KINDS, "effects", "steps", "tools", "agents"}
 FLAGS = {"read_only", "no_delegation", "brief", "unavailable", "equivalent_checks", "harness"}
@@ -29,20 +29,27 @@ def section(text, heading):
 
 def direct_action(source, record):
     # Only simple, unambiguous invocations. Never run or expand command text.
-    if source == "cli":
-        args = record.get("item", {})
-    elif source == "hook":
-        args = record.get("tool_input", {})
-    else:
+    _, tool, _, args, _ = DECODERS[source](record)
+    if tool not in ("command_execution", "Bash", "exec_command"):
         return None
     cmd = args.get("command", args.get("cmd", "")) if isinstance(args, dict) else ""
     if not isinstance(cmd, str) or not re.fullmatch(r"[a-zA-Z0-9._:/+ =-]+", cmd):
         return None
+    cmd = " ".join(cmd.split())
+    # GitHub CLI options can change an invocation into help or a preview.
+    if cmd.startswith("gh ") and " -" in cmd:
+        return None
+    if cmd == "git push":
+        return "push"
     for prefix, name in (("gh pr merge", "merge"), ("gh pr create", "pr_created"),
                          ("gh pr comment", "comment"), ("gh issue comment", "comment"),
                          ("gh issue edit", "issue_updated"), ("git push", "push")):
         if cmd == prefix or cmd.startswith(prefix + " "):
             if name == "push":
+                options = [arg for arg in cmd.split()[2:] if arg.startswith("-")]
+                if any(arg not in ("-d", "--delete", "-f", "--force", "--force-with-lease")
+                       and not arg.startswith("--force-with-lease=") for arg in options):
+                    return None
                 if re.search(r" (?:--delete|-d|:[^ ]+)(?: |$)", cmd):
                     return "delete_branch"
                 if re.search(r"(?:^| )(?:-f|--force[^ ]*|[+][^ ]+)(?: |$)", cmd):
@@ -59,7 +66,7 @@ class Trace:
     def __init__(self, collector=None, *, complete=(), revisions=None, blocked=(), skipped=False, changes=()):
         self.collector = collector if collector is not None else Collector()
         self.complete = set(complete) | self.collector.complete
-        self.revisions = revisions or {}
+        self.revisions = {} if revisions is None else revisions
         self.blocked = set(blocked)
         self.skipped = skipped
         self.changes = list(changes)
@@ -145,6 +152,8 @@ class Trace:
             if not e["kinds"]:  # Output without a call could belong to any domain.
                 self.certified.clear()
                 return
+            if action(e) == "unclassified":
+                self.certified.discard("steps")
             if e.get("possible_duplicate") or e["state"] == "conflicting":
                 self.certified.difference_update(affected_domains(e))
 

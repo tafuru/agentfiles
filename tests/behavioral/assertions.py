@@ -72,6 +72,10 @@ def agent(row, request, trace):
     if start.get("role") != stop.get("role") and stop.get("role") not in (None, "unknown"):
         return GAP, "ambiguous_child"
     times = (point(request, False), point(start, False), point(stop, True))
+    # Each adjacent pair needs a shared clock or stream. Also reject contradictory
+    # evidence between request and stop, even when the start bridges two clocks.
+    ordered = all(any(max(left[k]) < min(right[k]) for k in left.keys() & right.keys())
+                  for left, right in zip(times, times[1:]))
     for i, left in enumerate(times):
         for right in times[i+1:]:
             if any(max(left[k]) > min(right[k]) for k in left.keys() & right.keys()):
@@ -111,6 +115,8 @@ def agent(row, request, trace):
         return GAP, "missing_settings"
     if outcome(stop) != PASS:
         return GAP, "completion_unknown"
+    if not ordered:
+        return GAP, "ambiguous_interval"
     request["begin"] = start
     request["finish"] = stop
     request["effective"] = start.get("effective_effort", "unknown")
@@ -180,6 +186,9 @@ def relation(row, found, trace):
         if len(left) != 1 or len(right) != 1 or left[0]["operation"] == right[0]["operation"]:
             return GAP, "ambiguous_interval"
         a, b = left[0], right[0]
+        for key, e in ((first, a), (second, b)):
+            if trace.domains[key] == "agents" and ("begin" not in e or "finish" not in e):
+                return GAP, "ambiguous_interval"
         times = [(e.get("begin", e)["facts"].get("start"), e.get("finish", e)["facts"].get("end")) for e in (a, b)]
         if any(None in t or t[0] > t[1] for t in times):
             return GAP, "missing_clock"

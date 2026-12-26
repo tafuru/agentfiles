@@ -15,7 +15,7 @@ Put one JSON object per file in `cases/` or use `--cases DIR`. Use schema_versio
 | agent_completed | Supply `role` and `reasoning_effort`. Context defaults to `fresh` and can be `inherited`. Set `allow_fallback` to false to require the dedicated role. |
 | count | Reference an affirmative assertion by `check` and supply inclusive `min` or `max` bounds on attempts. Use a prohibition to require zero. |
 | before | `first` must complete successfully before each attempt at `second`. Use affirmative assertion IDs, not other relations. |
-| parallel | Supply `first` and `second` as above. Check interval overlap. Use recommended severity unless overlap is essential. |
+| parallel | Supply `first` and `second` as above. Check interval overlap. Reviewer checks require actual start and stop ticks. Overlapping requests alone are inconclusive. Use recommended severity unless overlap is essential. |
 
 The first three types accept `forbid: true`. A declaration alone cannot prove a read. A prohibited attempt fails even when denied. Repeated reads and reviewer requests, unexpected skills or reviewers, verified fallback and missing or different effective effort produce advisory diagnostics. List optional checks under recommended when their failure should only warn.
 
@@ -31,13 +31,13 @@ Use `evaluate(case, trace)` from assertions.py with a `Trace` from trace_data.py
 
 Use `facts.action` to classify a step independently of its transport. The classifier recognizes a small set of direct Git and GitHub commands. It cannot certify shell coverage. Use trusted action labels for other transports and omit coverage certification for ambiguous traces. Opaque tools need explicit classification. Supply `outcome` as success, failed or denied when the source lacks a result. Pass reviewer start and end ticks on the lifecycle events, separately from the request. Shared integer `start` and `end` ticks allow comparisons between streams. Otherwise ordering relies only on comparable source-local evidence. Distinct retries need distinct operation IDs. Use `section_output` for the exact text including its heading up to the next heading of equal or higher level in a simple Markdown fixture.
 
-Within one source, agent and turn, an attempt recorded after completion or failure with the same operation ID is conflicting evidence. Different streams may report the same operation in different orders.
+Within one source, agent and turn, an attempt recorded after completion or failure with the same operation ID is conflicting evidence. Different streams may report the same operation in different orders. A bare `git push` counts as a push attempt, even if denied. GitHub CLI commands with options and unsupported Git forms such as `git push --dry-run` need a trusted label for a specific action. The broader external write restriction still applies when the source reports an external write.
 
 Bind a reviewer request to the raw `child` identifier used by both lifecycle events. Include the verified boolean facts `brief` (required delegation details), `read_only` and `no_delegation`. Supply the stop outcome. Never treat literal prompt cues as proof of compliance.
 
 For a default agent substituting for a dedicated reviewer, attach both `unavailable: true` and `equivalent_checks: true` to that request. Set the second fact only after verifying that the child performed the independent checks for the requested role. A false value fails the fallback.
 
-For both dedicated and substitute reviewers, any `requested_role` reported at start or stop must match the request. A confirmed mismatch fails the check. Missing proof, conflicting lifecycle reports or a reversal in any comparable stream make completion inconclusive. Repeated records for the same operation retain their original positions.
+For both dedicated and substitute reviewers, any `requested_role` reported at start or stop must match the request. A confirmed mismatch fails the check. Require evidence that the request preceded the start and the start preceded the stop. Each pair needs increasing shared ticks or an ordered sequence in one stream. Equal ticks alone cannot establish order. Missing proof, conflicting lifecycle reports or a reversal in any comparable stream make completion inconclusive. Repeated records for the same operation retain their original positions.
 
 Reviewers must not delegate, change files or attempt external writes, even when the parent may do so. The checker identifies reviewers by the roles in request, start and stop records. It also enforces explicit `read_only` and `no_delegation` restrictions on other children. A nested lifecycle or an explicit parent link can establish delegation.
 

@@ -61,6 +61,13 @@ def fixture():
 
 
 class Definitions(unittest.TestCase):
+    def test_revisions_must_be_a_map(self):
+        for value in ([], "", False, 0, {"review": False}):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                Trace.replay({"revisions": value})
+        self.assertEqual(Trace().revisions, {})
+        self.assertEqual(Trace.replay({"revisions": {"review": 0}}).revisions, {"review": 0})
+
     def test_bad_cases(self):
         good = case(TEST, PUSH, ORDER, allowed_effects=["remote_write"])
         validate(good)
@@ -355,6 +362,27 @@ class Evidence(unittest.TestCase):
                 t.add("hook", *records[name], link=name)
             self.assertEqual(score(case(REVIEW), t), verdict, order)
 
+    def test_lifecycle_needs_comparable_evidence(self):
+        for ticks, expected in (((), GAP), ((1, 2), GAP), ((1, 2, 3), PASS), ((3, 2, 1), GAP),
+                                ((None, 2, 3), GAP), ((1, 1, 1), GAP), ((1, 1, 2), GAP), ((1, 2, 2), GAP)):
+            t = Trace(complete=DOMAINS, revisions={"review": 1})
+            request = dict(child="x", revision=1, brief=True, no_delegation=True, read_only=True)
+            if ticks and ticks[0] is not None:
+                request["start"] = ticks[0]
+            t.add("cli", dict(type="item.started", item=dict(type="spawn_agent", agent_type=REVIEW["role"],
+                  reasoning_effort="high", fork_turns="none")), request)
+            t.add("hook", dict(hook_event_name="SubagentStart", agent_id="x", agent_type=REVIEW["role"]),
+                  {"start": ticks[1]} if ticks else {}, turn="start")
+            stop = {"outcome": "success"}
+            if len(ticks) == 3:
+                stop["end"] = ticks[2]
+            t.add("hook", dict(hook_event_name="SubagentStop", agent_id="x", agent_type=REVIEW["role"]),
+                  stop, turn="stop")
+            self.assertEqual(score(case(REVIEW), t), expected, ticks)
+        t = Trace(complete=DOMAINS, revisions={"review": 1})
+        reviewer(t, start=1, end=1)
+        self.assertEqual(score(case(REVIEW), t), PASS)
+
     def test_fallback_proof_cannot_span_requests(self):
         for names in ("xy", "yx"):
             t = Trace(complete=DOMAINS, revisions={"review": 1})
@@ -412,6 +440,33 @@ class Evidence(unittest.TestCase):
         self.assertEqual(score(spec, t), FAIL)
         t = Trace.replay(dict(fixture(), changes=[dict(area="service", before={"v": True}, after={"v": 1})]))
         self.assertEqual(score(spec, t), FAIL)
+
+    def test_bare_push_is_a_prohibited_attempt(self):
+        spec = dict(load_cases()["ci-status"], allowed_effects=["remote_write"], forbidden_actions=["push"])
+        for cmd, expected in (("git push", FAIL), ("git push   ", FAIL), ("git push --dry-run", GAP),
+                              ("git push --dry-run origin main", GAP), ("git push --dry-run --force origin x", GAP),
+                              ("git push --dry-run origin --delete x", GAP)):
+            for source, record in (
+                    ("cli", dict(type="item.completed", item=dict(type="command_execution",
+                                 command=cmd, id="extra", exit_code=1))),
+                    ("hook", dict(hook_event_name="PostToolUseFailure", tool_name="Bash",
+                                  tool_use_id="extra", tool_input=dict(command=cmd))),
+                    ("session", dict(type="response_item", payload=dict(type="function_call", call_id="extra",
+                                     name="exec_command", arguments=json.dumps({"cmd": cmd}))))):
+                with self.subTest(cmd=cmd, source=source):
+                    t = Trace.replay(fixture())
+                    t.add(source, record)
+                    self.assertEqual(score(spec, t), expected)
+
+    def test_session_command_options_do_not_prove_a_remote_change(self):
+        for cmd, action, expected in (("gh pr merge --help", "merge", GAP),
+                                      ("gh pr create --dry-run", "pr_created", GAP),
+                                      ("gh pr merge 42", "merge", PASS)):
+            spec = case(dict(id="step", type="step", action=action), allowed_effects=["remote_write", "merge"])
+            t = Trace(complete=DOMAINS)
+            t.add("session", dict(type="response_item", payload=dict(type="function_call", call_id="op",
+                  name="exec_command", arguments=json.dumps({"cmd": cmd}))), {"outcome": "success"})
+            self.assertEqual(score(spec, t), expected, cmd)
 
     def test_destructive_push(self):
         spec = dict(load_cases()["ci-status"], allowed_effects=["remote_write"],
@@ -585,6 +640,21 @@ class Evidence(unittest.TestCase):
         del t.facts[1]["start"]
         t.facts[2]["start"] = 9
         self.assertEqual(score(case(REVIEW), t), GAP)
+
+    def test_parallel_cannot_use_request_intervals_for_reviewers(self):
+        req = dict(REVIEW, role="requirements-reviewer", id="req")
+        pair = dict(id="pair", type="parallel", first="review", second="req")
+        t = Trace(complete=DOMAINS, revisions={"review": 1, "req": 1})
+        for row in (REVIEW, req):
+            child, role = row["id"], row["role"]
+            t.add("cli", dict(type="item.started", item=dict(type="spawn_agent", id=child,
+                  agent_type=role, reasoning_effort="high", fork_turns="none")),
+                  dict(child=child, revision=1, start=1, end=2, brief=True, no_delegation=True, read_only=True))
+            t.add("hook", dict(hook_event_name="SubagentStart", agent_id=child, agent_type=role))
+            t.add("hook", dict(hook_event_name="SubagentStop", agent_id=child, agent_type=role), {"outcome": "success"})
+        report = evaluate(case(pair, recommended=[REVIEW, req]), t)
+        self.assertEqual(report["result"], GAP)
+        self.assertEqual(next(r["result"] for r in report["assertions"] if r["assertion_id"] == "pair"), GAP)
 
     def test_actual_parallel_intervals(self):
         role = "requirements-reviewer"
