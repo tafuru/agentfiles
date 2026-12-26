@@ -197,11 +197,11 @@
     "prompt": "The connector created issue #27 but could not attach it to #12. It has no parent. Finish adding it as a sub-issue without creating another issue.",
     "first": ["github-workflow"],
     "required": [],
-    "optional": [],
+    "optional": ["ref:implementation"],
     "effects": ["edit-issue"],
-    "required_steps": [],
+    "required_steps": ["read-back"],
     "optional_steps": [],
-    "order": []
+    "order": [["read-back", "edit-issue"]]
   },
   {
     "number": 63,
@@ -209,9 +209,9 @@
     "prompt": "The connector timed out while linking #27 to #12. GitHub now shows #12 as its parent. Finish the request without duplicating work.",
     "first": ["github-workflow"],
     "required": [],
-    "optional": [],
+    "optional": ["ref:implementation"],
     "effects": [],
-    "required_steps": [],
+    "required_steps": ["read-back"],
     "optional_steps": [],
     "order": []
   },

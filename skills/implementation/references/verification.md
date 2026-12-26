@@ -8,6 +8,18 @@ Use the project's documented commands and required checks. Start with affected t
 - After a correction, rerun affected checks on the final version. Follow project rules for independent review and re-review. Report missing review explicitly when required.
 - Keep the handoff brief. State the outcome, commands or manual observations, failures and remaining uncertainty. Avoid claiming complete verification when a material check was skipped.
 
+## Pass evidence between skills
+
+When work changes hands, keep a short, sanitized summary with the task. Use the smallest detail that lets the recipient decide what is still needed.
+
+- **Plan** — Link the criterion and risk to a check, expected result and required conditions. Identify deferred checks.
+- **Observation** — Give the tested revision or exact working state, relevant inputs, configuration, dependencies, method, [result](#report-verification) and supporting evidence. Retain earlier failures and the scope of each retry.
+- **Decision** — State what the evidence covers, remaining gaps, impact and next check. Keep review verdicts, external effects and authority to act separate.
+
+Before relying on a result, compare the current target, requirements, affected paths and conditions with the original observation. A matching commit alone is insufficient. Keep the original revision and explain any reuse. Repeat only affected checks within scope, plus all required gates. A partial retry covers only the observed subset. Hold dependent delivery when required evidence is missing, stale or inconclusive.
+
+After an interrupted write or paid operation, inspect the exact destination or receipt within existing permissions. If confirmed, continue from that state. If uncertain, report the gap and withhold repetition. Even confirmed absence requires a safe retry and applicable authority. Never reuse a consumed one-time approval.
+
 ## Report verification
 
 For each material scenario, associate the method and outcome with the tested revision, relevant environment and evidence. For a blocked check, state the impact and next feasible verification step. Give a short observation for Minimal work. For Standard work, cover each criterion and identify gaps. For Comprehensive work, map criteria and risks, support each critical result with evidence and explain the impact and next action for remaining gaps.
