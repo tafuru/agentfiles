@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from assertions import PASS, FAIL, GAP, BLOCK, SKIP
-from budget import Blocked, Policy, balance, preview, digest
+from budget import Blocked, Policy, balance, preview, digest, encode
 import live
 import runner
 from workspace import Repository
@@ -126,11 +126,17 @@ class Local(unittest.TestCase):
 
         def receiver(budget, helper, op, payload, ticket):
             self.assertEqual(op, "count" if len(calls) % 2 == 0 else "generate")
-            calls.append(op)
+            self.assertIs(payload.get("parallel_tool_calls"), False)
             if op == "count":
-                self.assertFalse({"max_output_tokens", "store"} & payload.keys())
+                self.assertEqual(set(payload), {"input", "model", "tools", "instructions", "reasoning",
+                                                "parallel_tool_calls"})
+                calls.append(digest(encode(payload)))
                 return dict(object="response.input_tokens", input_tokens=1000)
-            self.assertFalse(payload["store"])
+            shared = {k: v for k, v in payload.items() if k not in {"max_output_tokens", "store", "service_tier"}}
+            calls.append(digest(encode(shared)))
+            self.assertEqual(calls[-1], calls[-2])
+            self.assertIs(payload["store"], False)
+            self.assertEqual(payload["service_tier"], "default")
             self.assertEqual(payload["max_output_tokens"], policy.output)
             actor = next((r for r in ("requirements-reviewer", "engineering-reviewer")
                           if payload["input"][0]["content"] != "Check PR #12." and
@@ -171,10 +177,20 @@ class Local(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin", "native client integration")
     def test_reviewer_rejection_survives_gateway_failure_and_parent_cancellation(self):
+        self.check_reviewer_failure(dict(USAGE, total_tokens="private-provider-value"),
+                                    dict(phase="generate", reason="total_tokens"), "generate · total_tokens")
+
+    @unittest.skipUnless(sys.platform == "darwin", "native client integration")
+    def test_reviewer_mismatch_reports_counts_without_changing_verified_usage(self):
+        self.check_reviewer_failure(dict(USAGE, input_tokens=999, total_tokens="private-provider-value"),
+                                    dict(phase="generate", reason="input_tokens",
+                                         expected_input_tokens=1000, reported_input_tokens=999),
+                                    "Expected 1000 input tokens, reported 999")
+
+    def check_reviewer_failure(self, usage, diagnostic, detail):
         from budget import ledger, month
         self.checkout()
         script = Script(scripts())
-        marker = "private-provider-value"
         plan = settings(7, self.policy)
 
         def receiver(budget, helper, op, payload, ticket):
@@ -182,7 +198,7 @@ class Local(unittest.TestCase):
                 return dict(object="response.input_tokens", input_tokens=1000)
             reply = dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE)
             if payload["input"][0]["content"] != "Check PR #12.":
-                return dict(reply, usage=dict(USAGE, total_tokens=marker))
+                return dict(reply, usage=usage)
             return dict(reply, output=script("parent", payload))
 
         log = StringIO()
@@ -191,14 +207,16 @@ class Local(unittest.TestCase):
             self.assertEqual(submit(self.root, self.policy, 7, preview(self.policy, plan)), 1)
         self.assertFalse(errors.getvalue())
         meta = next(history(self.root))
-        self.assertEqual(meta["diagnostic"], dict(phase="generate", reason="total_tokens"))
+        self.assertEqual(meta["diagnostic"], diagnostic)
         self.assertEqual((meta["result"], meta["calls"]), (BLOCK, 8))
+        self.assertEqual((meta["input_tokens"], meta["output_tokens"]), (3000, 240))
+        self.assertEqual((meta["spent"], meta["held"]), (37600, 100000))
         stored = ledger(self.root, month())
         self.assertEqual((stored["spent"], stored["held"]), (3*12200 + 1000, 100000))
         run = next((self.root / "runs").iterdir())
-        self.assertIn("generate · total_tokens", log.getvalue())
+        self.assertIn(detail, log.getvalue())
         self.assertEqual(log.getvalue().strip(), (run / "report.md").read_text().strip())
-        for value in (marker, self.policy.account, self.policy.service):
+        for value in ("private-provider-value", self.policy.account, self.policy.service):
             self.assertNotIn(value, log.getvalue())
             self.assertFalse(any(value in f.read_text() for f in run.iterdir()))
 

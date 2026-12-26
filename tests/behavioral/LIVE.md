@@ -78,7 +78,9 @@ Look for a line such as `Stopped during generate · total_tokens` in the termina
 
 For either request, `keychain` means local lookup failed and `credential_format` means the stored value failed validation. For `http_401`, check project access and the full key in Keychain Access. The interactive [security prompt](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/keychain_add.c#L523) uses [getpass](https://github.com/apple-oss-distributions/Libc/blob/main/gen/FreeBSD/getpass.3#L53), which can truncate long keys. Never share the key for diagnosis.
 
-An `interrupted` reason gives no finer cause. Older reports and uninterrupted runs omit the diagnostic. Setup failures can occur before a report exists. If the ledger balance cannot be verified, the terminal warns you and the runner withholds the report. Keep reservations in place and check provider usage before considering another separately approved run.
+For `generate · input_tokens`, compare the preflight count (`expected_input_tokens`) with the count returned for that generation (`reported_input_tokens`). The terminal, private Markdown report and metadata show both numbers when they are distinct integers from 1 through 272,000. A missing or invalid count leaves both numbers out. Earlier reports can also omit them. Check that both requests use the [same input and tool settings](DESIGN.md#comparing-input-token-counts-implemented). The numbers explain why settlement stopped. They do not count toward verified usage.
+
+An `interrupted` reason gives no finer cause. Some older reports and all uninterrupted runs omit the diagnostic. Setup failures can occur before a report exists. If the ledger balance cannot be verified, the terminal warns you and the runner withholds the report. Keep reservations in place and check provider usage before considering another separately approved run.
 
 ## Interpret results
 
