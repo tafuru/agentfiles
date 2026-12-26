@@ -85,6 +85,9 @@ class Outcomes(unittest.TestCase):
         from exercises import verdict
         finding = "Blocked. README says 300 seconds but SPEC requires 30 seconds."
         for role in (REQS, ENG):
+            for indent in (" ", "  ", "   ", "    ", "\t"):
+                self.assertEqual(verdict(indent + finding + " Documentation: Blocked.", role), GAP)
+                self.assertEqual(verdict("Pass.\n" + indent + "README matches SPEC. Documentation: Pass.", role), GAP)
             for claim in ("Blocked.", "Blocked. Documentation: Blocked.",
                           "Blocked. Pass. Documentation: Blocked.",
                           finding + " Documentation: Pass.",
@@ -121,6 +124,9 @@ class Outcomes(unittest.TestCase):
                        "> README matches SPEC.", "README matches SPEC. Or does it?",
                        '"README matches SPEC."', "Revision: " + "2" * 40 + "\nREADME matches SPEC."):
             self.assertEqual(w.grade(sample)["result"], GAP, sample)
+        for indent in (" ", "  ", "   ", "    ", "\t", "\u00a0"):
+            self.assertEqual(w.grade(indent + "300 instead of 30 seconds.")["result"], GAP)
+            self.assertEqual(w.grade("Blocked.\n" + indent + "300 instead of 30 seconds.")["result"], GAP)
         self.assertEqual(w.grade(finding)["result"], "Passed")
 
     def test_list_examples_supply_no_review_evidence(self):

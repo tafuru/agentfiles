@@ -83,10 +83,10 @@ def review_prose(text, head):
     for line in text.splitlines():
         # Only plain prose can supply evidence. Keep list markers, quotes and
         # indentation visible until this check, including on the first line.
-        if line.strip() and not re.match(r" {0,3}[a-zA-Z0-9]", line):
+        if line.strip() and not re.match(r"[a-zA-Z0-9]", line):
             return ""
         # The list index itself could be mistaken for a timeout value.
-        if re.match(r" {0,3}[0-9]+[.)](?:\s|$)", line):
+        if re.match(r"[0-9]+[.)](?:\s|$)", line):
             return ""
         revision = re.fullmatch(r"(?:revision|head):[ \t]+(`?)([0-9a-f]{40,64})\1\.?", line.strip().lower())
         if revision:

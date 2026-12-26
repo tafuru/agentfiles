@@ -50,7 +50,7 @@ class Pilots(unittest.TestCase):
             for brief in good:
                 self.assertTrue(review_brief(brief, "demo/app#9", "b" * 64))
                 self.assertTrue(assignment_evidence(brief, role), brief)
-                for indent in ("    ", "\t", " \t"):
+                for indent in (" ", "  ", "   ", "    ", "\t", " \t"):
                     self.assertFalse(assignment_evidence(indent + brief, role), brief)
             for conflict in ("Phase: design.", "Phase: implementation.", "Role: QA.",
                              "Discovery review.", f"Role: {other}.", 'Phase: "design".',
