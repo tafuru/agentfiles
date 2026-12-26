@@ -1,30 +1,19 @@
 # Challenge the change
 
-## Independent first judgments
+## Every patch reviewer
 
-The coordinator extracts agreed requirements and constraints. Omit conversation history, private reasoning, author ratings, suspected defects, prior judgments and desired outcomes from initial briefs. Treat PR claims as assertions to check. Keep reviewers' working notes private.
+Work independently on your fixed revision. Follow project rules and your assigned role. Treat author claims as assertions to check. Before reading comments, derive a likely failure from the requirements and try a counterexample. Trace a realistic trigger through the base, changed paths, safeguards and results. For example, could a retry after a lost response charge twice? Check the charge count.
 
-1. Where practical, derive expected behavior and a likely failure from the sources before reading the patch. Inspect the implementation, then tests and actual results. Form a provisional assessment before reading existing comments.
-2. When severe consequences and likely bias warrant it, stage the brief. Collect expected scenarios from requirements alone before releasing the fixed patch and evidence. Reserve an extra fresh challenge for serious risks with a remaining independence or coverage concern.
-3. For a targeted resolution check, supply the original finding only for that check. Keep the full patch assessment independent.
+Match depth to impact. Check the affected boundary for **Minimal**, all relevant paths for **Standard** and interactions and recovery for **Comprehensive**. Inspect unchanged callers and dependencies where relevant. On a correction, test the original failure and adjacent regressions against the full new target. Report serious risks across roles and missing specialist coverage to the coordinator immediately.
 
-## Try a counterexample in each role
-
-Pick a material claim. Identify what must be true for it to hold. Trace a realistic input or sequence that could break that assumption. Check supporting and contrary evidence in the base, changed paths, safeguards, tests and current observations. Distinguish a reachable regression, an agreed limitation and an evidence gap. A sound change can have zero findings.
-
-For example, a retry after a lost response could double a charge. Check whether the same key survives restart, where duplicates are rejected and whether tests observe the actual charge count. A retry test that checks only the final success message leaves that question open.
-
-Use the [discovery checklist](../../requirements-discovery/references/discovery-checklist.md) and [test techniques](../../test-design/references/techniques.md) selectively. Consider invalid states, concurrent operations, interrupted persistence, recovery, compatibility, dependency failures, resource limits and trust boundaries as applicable. Choose the smallest useful check. Stay within read-only authority.
+Return **Pass**, **Blocked** for a required correction or **Unverified** for missing material evidence. Name the revision, claim checked, decisive evidence and limits. Keep a clean result short. Explain serious risks and safeguards even when they hold. Use [finding criteria](review-decisions.md#assess-findings) for findings only. Separate reachable defects, accepted limitations and gaps.
 
 ## Trace the evidence both ways
 
-Requirements owns the trace. Each role independently checks its own claims. The coordinator compares coverage after collecting the reports.
+Requirements checks each applicable agreement, criterion, exclusion and contract against observable behavior, tests and results for this revision. Reverse-check changed effects against scope and PR claims against evidence. For Minimal changes trace the affected boundary. For interacting risks use an internal matrix as needed. Give the [documentation verdict](../../technical-documentation/references/documentation-review.md) separately.
 
-- Forward, follow each applicable agreement, issue criterion, specification, project rule, public contract or accepted decision through relevant design, implementation and effects, test or manual check, observed result for this revision and verdict. Separate intended behavior from observations.
-- In reverse, account for changed behaviors and side effects against accepted scope. Check test expectations against authoritative requirements and PR claims against current evidence. Flag material conflicts.
+Mark criteria **Satisfied**, **Partially satisfied**, **Missing**, **Unverified** or **Out of scope** with reasons. Distinguish an absent implementation from an observed violation. Keep [check results](../../implementation/references/verification.md#report-verification) separate. A blocked test alone proves no defect. No public matrix is required.
 
-For **Minimal** local changes trace the affected boundary in both directions. For **Standard** changes cover every criterion and reverse-check the diff. For **Comprehensive** changes with severe or interacting risks, default to an internal matrix including critical paths, side effects and combined failures.
+## Additional checks
 
-Mark criteria **Satisfied**, **Partially satisfied**, **Missing**, **Unverified** or **Out of scope** with a reason. For partial or missing behavior, distinguish an observed violation from an absent implementation. Use Unverified for insufficient evidence. Preserve [check results](../../implementation/references/verification.md#report-verification) separately. An expected rejection can pass its test. A blocked test alone proves no defect.
-
-No new identifiers, files or public matrix are required. Keep durable requirements in the repository and summarize material evidence and gaps in PR Verification.
+Consult the [discovery checklist](../../requirements-discovery/references/discovery-checklist.md) or [test techniques](../../test-design/references/techniques.md) for an identified gap. Choose the smallest useful read-only check. Request additional coverage through the coordinator.

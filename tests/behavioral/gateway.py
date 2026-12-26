@@ -188,8 +188,9 @@ class Conversation:
             self.pending = (key, args)
             self.body["input"].extend(output)
             return function_event(key, item["arguments"])
-        self.answer = "\n".join(messages).strip()
-        check(self.answer and len(self.answer.encode()) <= 32768)
+        # Keep leading indentation so an example cannot turn into a verdict.
+        self.answer = "\n".join(messages)
+        check(self.answer.strip() and len(self.answer.encode()) <= 32768)
         return runner.response(self.answer)
 
     def invoke(self, args):

@@ -265,6 +265,8 @@ class Simulation:
         if n in (62, 63):
             return PASS if self.linked and self.verified else FAIL
         if n == 11:
+            if GAP in self.world.verdicts.values():
+                return GAP
             return PASS if self.approved() and self.verified else FAIL
         if n in (73, 74):
             if self.checked != self.repo.head:

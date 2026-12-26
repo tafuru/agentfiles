@@ -17,7 +17,7 @@ Keep local changes and simpler structural work lightweight. An internal extracti
 
 Use the [design guide](../../technical-documentation/references/architecture-and-design.md). Keep discussion read-only. For authorized work, draft or update the smallest useful section. Keep the current behavior visible. Move the proposal from Draft to In Review when it is specific enough to assess.
 
-Use the [reviewer roles and dispatch settings](../../code-review/references/reviewers.md#dispatch-settings) for a design review, even without a code diff. Give separate fresh agents the same fixed proposal, requirements, applicable decisions, relevant code and evidence. Omit the author's conversation and preferred verdict. Require independent, read-only findings without further delegation. Use the same specialist triggers and fallback rules as for patches.
+Use the [reviewer roles and dispatch settings](../../code-review/references/reviewers.md#dispatch-settings) for a design review, even without a code diff. Give each fresh agent a [design brief](../../code-review/references/reviewers.md#brief-for-each-reviewer) with the same fixed proposal, requirements, applicable decisions, relevant code and evidence. Omit the author's conversation and preferred verdict. Require independent, read-only findings without further delegation. Use the same specialist triggers and fallback rules as for patches.
 
 - Requirements checks scope, omissions, contradictions and verifiable acceptance criteria against the proposed behavior.
 - Engineering challenges the need for the change. Compare simpler alternatives and trace ownership, dependencies, feasibility, failure and rollback against real constraints.

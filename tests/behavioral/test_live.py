@@ -4,10 +4,12 @@ from io import StringIO
 import sys
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
 from assertions import PASS, FAIL, GAP, BLOCK, SKIP
+from exercises import ROLES, scenarios
 from budget import Blocked, Policy, balance, preview, digest, encode
 import live
 import runner
@@ -118,7 +120,10 @@ class Local(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin", "native client integration")
     def test_mocked_receiver_uses_real_client_and_accounts_for_children(self):
         from dataclasses import replace
-        self.checkout()
+        repo = self.checkout()
+        # Match the actual role configuration, independent of its wording.
+        roles = {r: tomllib.loads((repo.path / f"codex/agents/{r}.toml").read_text())["developer_instructions"]
+                 for r in ROLES}
         provider = Script(scripts())
         calls = []
         policy = replace(self.policy, calls=20)
@@ -138,9 +143,10 @@ class Local(unittest.TestCase):
             self.assertIs(payload["store"], False)
             self.assertEqual(payload["service_tier"], "default")
             self.assertEqual(payload["max_output_tokens"], policy.output)
-            actor = next((r for r in ("requirements-reviewer", "engineering-reviewer")
-                          if payload["input"][0]["content"] != "Check PR #12." and
-                          r.split("-")[0].title() + " review" in payload["instructions"]), "parent")
+            matched = [r for r, definition in roles.items() if definition in payload["instructions"]]
+            parent = payload["input"][0]["content"] == scenarios()[7]["prompt"]
+            self.assertEqual(len(matched), 0 if parent else 1)
+            actor = "parent" if parent else matched[0]
             return dict(model=policy.model, service_tier="default", status="completed", usage=USAGE,
                         output=provider(actor, payload))
 
