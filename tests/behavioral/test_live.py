@@ -1,5 +1,5 @@
 """Dry-run and private reporting checks without an API or a credential store."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import sys
 from pathlib import Path
@@ -167,6 +167,96 @@ class Local(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(balance(self.root), 9*12200)
         self.assertEqual(next(history(self.root))["output_tokens"], 9*80)
+        self.assertNotIn("diagnostic", next(history(self.root)))
+
+    @unittest.skipUnless(sys.platform == "darwin", "native client integration")
+    def test_reviewer_rejection_survives_gateway_failure_and_parent_cancellation(self):
+        from budget import ledger, month
+        self.checkout()
+        script = Script(scripts())
+        marker = "private-provider-value"
+        plan = settings(7, self.policy)
+
+        def receiver(budget, helper, op, payload, ticket):
+            if op == "count":
+                return dict(object="response.input_tokens", input_tokens=1000)
+            reply = dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE)
+            if payload["input"][0]["content"] != "Check PR #12.":
+                return dict(reply, usage=dict(USAGE, total_tokens=marker))
+            return dict(reply, output=script("parent", payload))
+
+        log = StringIO()
+        with patch("live.transmit", side_effect=receiver), patch("live.build"), \
+                redirect_stdout(log), redirect_stderr(StringIO()) as errors:
+            self.assertEqual(submit(self.root, self.policy, 7, preview(self.policy, plan)), 1)
+        self.assertFalse(errors.getvalue())
+        meta = next(history(self.root))
+        self.assertEqual(meta["diagnostic"], dict(phase="generate", reason="total_tokens"))
+        self.assertEqual((meta["result"], meta["calls"]), (BLOCK, 8))
+        stored = ledger(self.root, month())
+        self.assertEqual((stored["spent"], stored["held"]), (3*12200 + 1000, 100000))
+        run = next((self.root / "runs").iterdir())
+        self.assertIn("generate · total_tokens", log.getvalue())
+        self.assertEqual(log.getvalue().strip(), (run / "report.md").read_text().strip())
+        for value in (marker, self.policy.account, self.policy.service):
+            self.assertNotIn(value, log.getvalue())
+            self.assertFalse(any(value in f.read_text() for f in run.iterdir()))
+
+    @unittest.skipUnless(sys.platform == "darwin", "native client integration")
+    def test_malformed_output_after_settlement_keeps_verified_usage(self):
+        self.checkout()
+        plan = settings(6, self.policy)
+        for fields, reason in [({}, "invalid_output"), (dict(output=[{"type": "private-marker"}]), "invalid_output"),
+                               (dict(output=[{"type": "sk-" + "0"*40}]), "disclosure")]:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as tmp:
+                responses = [dict(object="response.input_tokens", input_tokens=1000),
+                             dict(model=self.policy.model, service_tier="default", status="completed",
+                                  usage=USAGE, **fields)]
+                root = Path(tmp).resolve()
+                with patch("live.transmit", side_effect=responses), patch("live.build"), \
+                        redirect_stdout(StringIO()) as log, redirect_stderr(StringIO()) as errors:
+                    self.assertEqual(submit(root, self.policy, 6, preview(self.policy, plan)), 1)
+                self.assertFalse(errors.getvalue())
+                if "output" in fields:
+                    self.assertNotIn(fields["output"][0]["type"], log.getvalue())
+                meta = next(history(root))
+                self.assertEqual(meta["diagnostic"], dict(phase="output", reason=reason))
+                self.assertEqual(meta["result"], FAIL if reason == "disclosure" else BLOCK)
+                self.assertEqual((meta["spent"], meta["held"], meta["calls"]), (12200, 0, 2))
+                self.assertEqual(balance(root), 12200)
+
+    @unittest.skipUnless(sys.platform == "darwin", "native client integration")
+    def test_count_rejection_and_later_success_have_separate_reports(self):
+        from budget import Rejected
+        from exercises import PR
+        self.checkout()
+        plan = settings(6, self.policy)
+        log = StringIO()
+        with patch("live.transmit", side_effect=Rejected("http_401")) as send, \
+                patch("live.build"), redirect_stdout(log):
+            self.assertEqual(submit(self.root, self.policy, 6, preview(self.policy, plan)), 1)
+        send.assert_called_once()
+        failed = next(history(self.root))
+        self.assertEqual(failed["diagnostic"], dict(phase="count", reason="http_401"))
+        self.assertEqual((failed["calls"], failed["held"]), (1, self.policy.counting))
+        self.assertIn("count · http_401", log.getvalue())
+        self.assertIn("Check the API key", log.getvalue())
+
+        script = Script({"parent": [skill("github-workflow"), dict(op="ci", target=PR), "CI is running."]})
+
+        def receiver(budget, helper, op, payload, ticket):
+            if op == "count":
+                return dict(object="response.input_tokens", input_tokens=1000)
+            return dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE,
+                        output=script("parent", payload))
+
+        log = StringIO()
+        with patch("live.transmit", side_effect=receiver), patch("live.build"), redirect_stdout(log):
+            self.assertEqual(submit(self.root, self.policy, 6, preview(self.policy, plan)), 0)
+        _, success = history(self.root)
+        self.assertNotIn("diagnostic", success)
+        self.assertNotIn("http_401", log.getvalue())
+        self.assertEqual(success["month_used"], self.policy.counting + 3*12200)
 
     def test_estimates_include_reviewers_and_account_for_all_request_limits(self):
         for n, count in ((6, 6), (7, 18)):
@@ -322,10 +412,18 @@ class Local(unittest.TestCase):
             raise Blocked("Interrupted")
 
         with patch("live.build"), patch("live.drive", side_effect=interrupted) as drive, \
-                patch("live.publish", return_value=(None, "unexpected")) as publish, self.assertRaises(Blocked):
+                patch("live.publish", return_value=(None, "unexpected")) as publish, \
+                self.assertRaises(live.UnverifiedBalance):
             submit(self.root, self.policy, 6, preview(self.policy, plan))
         drive.assert_called_once()
         publish.assert_not_called()
+        log = StringIO()
+        with patch("live.submit", side_effect=live.UnverifiedBalance("private-marker")), \
+                redirect_stdout(log), redirect_stderr(StringIO()) as errors:
+            self.assertEqual(main(["run", "--case", "6", "--approve", "synthetic"], self.root, self.config), 1)
+        self.assertFalse(errors.getvalue())
+        self.assertIn("could not verify the ledger balance", log.getvalue())
+        self.assertNotIn("private-marker", log.getvalue())
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
     def test_interrupted_settlement_reports_verified_usage_once(self):
@@ -358,6 +456,7 @@ class Local(unittest.TestCase):
                 report = next(history(root))
                 self.assertEqual((report["spent"], report["held"]), (12200, 0) if committed else (1000, 100000))
                 self.assertEqual(report["month_used"], balance(root))
+                self.assertEqual(report["diagnostic"], dict(phase="generate", reason="ledger"))
                 self.assertEqual((report["input_tokens"], report["output_tokens"], report["calls"]), (1000, 80, 2))
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
@@ -382,6 +481,7 @@ class Local(unittest.TestCase):
         run = next((self.root / "runs").iterdir())
         report = json.loads((run / "assertions.json").read_text())
         self.assertEqual(next(history(self.root))["result"], BLOCK)
+        self.assertEqual(next(history(self.root))["diagnostic"], dict(phase="run", reason="interrupted"))
         self.assertEqual(report["result"], BLOCK)
         self.assertEqual(report["outcome"], BLOCK)
         self.assertEqual(report["statistics"]["rate"], "n/a")

@@ -39,6 +39,7 @@ class Boundaries(unittest.TestCase):
             with self.assertRaises(Blocked):
                 b.request({}, delayed)
             self.assertEqual(b.calls, 1)
+            self.assertEqual(b.diagnostic, dict(phase="count", reason="cancelled"))
             self.assertEqual(balance(self.root), 1000)
 
     def test_inconsistent_tokens_keep_previous_reservation(self):
@@ -136,6 +137,7 @@ class Boundaries(unittest.TestCase):
                     return dict(object="response.input_tokens", input_tokens=1000)
                 with self.assertRaises(Blocked):
                     b.request({}, send)
+                self.assertEqual(b.diagnostic, dict(phase="generate", reason="deadline"))
         self.assertEqual(contacts, [("count", issued + 900)])
 
     def test_rejected_usage_never_changes_the_reservation_or_token_counters(self):

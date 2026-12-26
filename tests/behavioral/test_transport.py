@@ -31,8 +31,8 @@ class Transport(unittest.TestCase):
         config.chmod(0o600)
         cls.policy = Policy.load(config)
 
-    def invoke(self, body=b"{}"):
-        result = subprocess.run([self.sender, self.root], input=body, capture_output=True, timeout=5)
+    def invoke(self, body=b"{}", mode="ok"):
+        result = subprocess.run([self.sender, self.root, mode], input=body, capture_output=True, timeout=5)
         self.assertEqual(result.stderr, b"")
         return result.returncode, result.stdout
 
@@ -72,16 +72,28 @@ class Transport(unittest.TestCase):
                     self.assertFalse(log.exists())
             b.transfer("count", {}, 1000, interrupted)
 
+    def test_credential_failures_stop_before_network(self):
+        for mode, code in (("keychain", 2), ("format", 10)):
+            with self.subTest(mode=mode), Budget(self.root, self.policy, {}, preview(self.policy, {})) as b:
+                def submit(op, payload, path):
+                    log = self.root / "received"
+                    log.unlink(missing_ok=True)
+                    self.assertEqual(self.invoke(b"{}", mode), (code, b""))
+                    self.assertFalse(log.exists())
+                b.transfer("count", {}, 1000, submit)
+
     def test_single_receiver_no_redirect_timeout_echo_or_oversize(self):
-        for mode in ("ok", "redirect", "timeout", "echo", "large"):
+        for mode, code in (("ok", 0), ("redirect", 14), ("timeout", 3), ("echo", 3), ("large", 15),
+                           ("401", 11), ("403", 12), ("429", 13), ("500", 14)):
             with self.subTest(mode=mode), Budget(self.root, self.policy, {}, preview(self.policy, {})) as b:
                 def submit(op, payload, path):
                     log = self.root / "received"
                     log.unlink(missing_ok=True)
                     result = subprocess.run([self.sender, self.root, mode], input=encode(payload),
                                             capture_output=True, timeout=8)
-                    self.assertEqual(result.returncode, 0 if mode == "ok" else 3)
+                    self.assertEqual(result.returncode, code)
                     self.assertEqual(result.stdout, b"synthetic" if mode == "ok" else b"")
+                    self.assertEqual(result.stderr, b"")
                     self.assertEqual(log.read_text(), "/v1/responses")
                     self.assertEqual(self.invoke(encode(payload)), (1, b""))
                 b.transfer("generate", {"data": "x"*100000}, 1000, submit)

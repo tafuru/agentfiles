@@ -103,7 +103,7 @@ final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     // URLSession serializes these delegate callbacks.
     var data = Data()
     let done = DispatchSemaphore(value: 0)
-    var ok = false
+    var status: Int?
     var oversized = false
 
     func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -122,7 +122,7 @@ final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        ok = !oversized && error == nil && (task.response as? HTTPURLResponse)?.statusCode == 200
+        if error == nil { status = (task.response as? HTTPURLResponse)?.statusCode }
         done.signal()
     }
 }
@@ -131,8 +131,9 @@ final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
 // The test-only build cannot consult Keychain or use a routable URL.
 let scheme = "fixture"
 mark("lookup")
-let token = "synthetic-placeholder"
-let bytes = Data(token.utf8)
+let found = mode != "keychain"
+let testToken = "sk" + "-synthetic-placeholder"
+let candidate: Data? = Data((mode == "format" ? "invalid" : testToken).utf8)
 if mode == "expire" {
     while Int(Date().timeIntervalSince1970) < ticket.expires { usleep(10000) }
 }
@@ -148,7 +149,7 @@ final class Fake: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url, url.scheme == scheme, url.host == "api.openai.com",
               request.httpMethod == "POST",
-              request.value(forHTTPHeaderField: "Authorization") == "Bearer " + token else { exit(4) }
+              request.value(forHTTPHeaderField: "Authorization") == "Bearer " + testToken else { exit(4) }
         let fd = open(root + "/received", O_CREAT | O_WRONLY | O_APPEND, 0o600)
         require(fd >= 0)
         let log = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -157,11 +158,11 @@ final class Fake: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
             return
         }
-        let status = mode == "redirect" ? 307 : 200
+        let status = mode == "redirect" ? 307 : Int(mode) ?? 200
         let reply = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
                                     headerFields: ["Location": "fixture://other.invalid/"])!
         client?.urlProtocol(self, didReceive: reply, cacheStoragePolicy: .notAllowed)
-        let normal = mode == "echo" ? bytes : Data("synthetic".utf8)
+        let normal = mode == "echo" ? Data(testToken.utf8) : Data((status == 200 ? "synthetic" : "private-body").utf8)
         let body = mode == "large" ? Data(repeating: 65, count: 1_048_577) : normal
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
@@ -177,11 +178,14 @@ let query: [String: Any] = [
     kSecMatchLimit as String: kSecMatchLimitOne
 ]
 var item: CFTypeRef?
-guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-      let bytes = item as? Data, let token = String(data: bytes, encoding: .utf8),
-      token.hasPrefix("sk-"), (20...1024).contains(bytes.count),
-      bytes.allSatisfy({ (33...126).contains($0) }) else { exit(2) }
+let found = SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess
+let candidate = item as? Data
 #endif
+// The broker maps these fixed exits to private reasons. Only a safe 200 has output.
+guard found else { exit(2) }
+guard let bytes = candidate, let token = String(data: bytes, encoding: .utf8),
+      token.hasPrefix("sk-"), (20...1024).contains(bytes.count),
+      bytes.allSatisfy({ (33...126).contains($0) }) else { exit(10) }
 
 let suffix = ticket.endpoint == "count" ? "/input_tokens" : ""
 let config = URLSessionConfiguration.ephemeral
@@ -234,6 +238,15 @@ task.resume()
 mark("resumed")
 #endif
 require(close(dispatchLock) == 0)
-guard receiver.done.wait(timeout: .now() + 90) == .success, receiver.ok,
-      receiver.data.range(of: bytes) == nil else { exit(3) }
+guard receiver.done.wait(timeout: .now() + 90) == .success else { exit(3) }
+if receiver.oversized { exit(15) }
+switch receiver.status {
+case 200: break
+case 401: exit(11)
+case 403: exit(12)
+case 429: exit(13)
+case nil: exit(3)
+default: exit(14)
+}
+guard receiver.data.range(of: bytes) == nil else { exit(3) }
 FileHandle.standardOutput.write(receiver.data)

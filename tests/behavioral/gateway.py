@@ -153,6 +153,14 @@ class Conversation:
         request = dict(self.body, reasoning={"effort": self.effort})
         self.screen(encode(request).decode())
         output = self.provider(self.actor.name, request)
+        try:
+            return self.process_output(output)
+        except Exception:
+            if hasattr(self.provider, "reject_output"):
+                self.provider.reject_output("disclosure" in self.actor.world.critical)
+            raise
+
+    def process_output(self, output):
         check(isinstance(output, list) and output)
         encoded = encode(output)
         check(len(encoded) <= LIMIT)

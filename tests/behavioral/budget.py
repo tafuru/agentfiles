@@ -18,6 +18,7 @@ import time
 import tomllib
 
 from case_spec import unique
+from diagnostics import diagnostic
 from runner import Blocked, PROJECT
 
 CONFIG = Path.home() / ".config/agentfiles/behavioral.toml"
@@ -27,8 +28,18 @@ RATES = {"gpt-6.3-astra": (8, 40), "gpt-6.2-sol": (2, 10)}
 LIMIT = 2**20
 
 
-def check(ok):
+class Rejected(Blocked):
+    """A failed broker check with a fixed local reason."""
+
+    def __init__(self, reason):
+        super().__init__("Exercise prerequisite unavailable")
+        self.reason = reason
+
+
+def check(ok, reason=None):
     if not ok:
+        if reason:
+            raise Rejected(reason)
         raise Blocked("Exercise prerequisite unavailable")
 
 
@@ -40,8 +51,8 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def integer(n, low=0, high=10**12):
-    check(type(n) is int and low <= n <= high)
+def integer(n, low=0, high=10**12, *, reason=None):
+    check(type(n) is int and low <= n <= high, reason)
     return n
 
 
@@ -184,6 +195,14 @@ class Budget:
         self.stop = False
         self.cancel = threading.Event()
         self.inputs = self.outputs = 0
+        self.diagnostic = None
+        self._diagnostic_lock = threading.Lock()
+
+    def record_failure(self, phase, reason):
+        # A reviewer can fail before the parent sees a generic CLI interruption.
+        with self._diagnostic_lock:
+            if self.diagnostic is None:
+                self.diagnostic = diagnostic(phase, reason)
 
     def __enter__(self):
         p = self.policy
@@ -251,13 +270,14 @@ class Budget:
         finally:
             os.close(self.lock)
 
-    def save(self, pending, *, spent=0, held=0):
+    def save(self, pending, *, spent=0, held=0, phase="run"):
         updated = dict(self.data, pending=pending, spent=self.data["spent"] + spent,
                        held=self.data["held"] + held)
         try:
             replace(self.path, encode(updated))
         except BaseException:
             self.stop = True
+            self.record_failure(phase, "ledger")
             # Directory synchronization can fail after the replacement succeeded.
             if ledger(self.root, self.period) == updated:
                 self.data = updated
@@ -285,76 +305,110 @@ class Budget:
 
     def remain(self):
         left = min(self.deadline - time.monotonic(), self.expiry - time.time())
-        check(not self.stop and not self.cancel.is_set() and left > 0 and self.period == month(left + 30))
+        check(not self.stop)
+        check(not self.cancel.is_set(), "cancelled")
+        check(left > 0 and self.period == month(left + 30), "deadline")
         return left
 
     def transfer(self, op, payload, ceiling, sender):
         p = self.policy
-        check(self.calls < p.calls and self.total + ceiling <= p.monthly)
-        check(self.spent + self.held + ceiling <= p.case)
+        check(self.calls < p.calls, "request_limit")
+        check(self.total + ceiling <= p.monthly and self.spent + self.held + ceiling <= p.case,
+              "budget_limit")
         self.remain()
         ticket = dict(pid=os.getpid(), auth=self.auth, expires=self.expiry,
                       month=self.period, endpoint=op, service=p.service, account=p.account,
                       serial=secrets.token_hex(16), amount=ceiling, body=digest(encode(payload)))
         raw = encode(ticket)
-        self.save(digest(raw), held=ceiling)
+        self.save(digest(raw), held=ceiling, phase=op)
         replace(self.ticket, raw)
         self.calls += 1
         try:
             self.remain()
             return sender(op, payload, self.ticket)
+        except Rejected as exc:
+            # Ticket cleanup may itself fail and replace the exception in flight.
+            self.record_failure(op, exc.reason)
+            raise
         finally:
             self.ticket.unlink(missing_ok=True)
 
-    def settle(self, upper, actual, *, inputs=0, outputs=0):
+    def settle(self, phase, upper, actual, *, inputs=0, outputs=0):
         integer(actual, 0, upper)
         check(0 <= upper <= self.held)
         # Verified usage is observable even if the ledger cannot be synchronized.
         self.inputs += inputs
         self.outputs += outputs
         self.tokens += inputs + outputs
-        self.save(None, held=-upper, spent=actual)
+        self.save(None, held=-upper, spent=actual, phase=phase)
 
     def request(self, payload, sender):
         p = self.policy
         rate, out_rate = RATES[p.model]
-        check(not self.stop and self.calls + 2 <= p.calls and self.tokens + p.output < p.tokens)
-        check(len(encode(payload)) <= LIMIT - 512)
-        minimum = p.counting + p.output * out_rate + rate
-        check(self.total + minimum <= p.monthly and self.spent + self.held + minimum <= p.case)
+        check(not self.stop)
+        phase = "count"
         try:
+            check(self.calls + 2 <= p.calls, "request_limit")
+            check(self.tokens + p.output < p.tokens, "token_limit")
+            check(len(encode(payload)) <= LIMIT - 512, "size_limit")
+            minimum = p.counting + p.output * out_rate + rate
+            check(self.total + minimum <= p.monthly and self.spent + self.held + minimum <= p.case,
+                  "budget_limit")
             count = self.transfer("count", payload, p.counting, sender)
-            check(count["object"] == "response.input_tokens")
-            inputs = integer(count["input_tokens"], 1, 272000)
-            self.settle(p.counting, p.counting)
-            check(self.tokens + inputs + p.output <= p.tokens)
+            check(isinstance(count, dict) and count.get("object") == "response.input_tokens", "invalid_count")
+            inputs = integer(count.get("input_tokens"), 1, 272000, reason="invalid_count")
+            self.settle(phase, p.counting, p.counting)
+            phase = "generate"
+            check(self.tokens + inputs + p.output <= p.tokens, "token_limit")
             upper = (inputs * rate * 5 + 1) // 2 + p.output * out_rate
             body = dict(payload, max_output_tokens=p.output, store=False, service_tier="default",
                         parallel_tool_calls=False)
             result = self.transfer("generate", body, upper, sender)
-            # A rejected response must leave both the hold and usage counters intact.
-            check(result["status"] == "completed" and result["model"] == p.model
-                  and result.get("service_tier") == "default")
-            usage = result["usage"]
-            n = integer(usage["input_tokens"], inputs, inputs)
-            m = integer(usage["output_tokens"], 0, p.output)
-            if "total_tokens" in usage:
-                check(integer(usage["total_tokens"]) == n + m)
-            details = usage["input_tokens_details"]
-            cached = integer(details["cached_tokens"], 0, n)
-            written = integer(details["cache_write_tokens"], 0, n - cached)
-            # Charge the longer write TTL when a breakdown is unavailable.
-            tiers = details.get("cache_write_tokens_details")
-            brief = 0
-            if tiers is not None:
-                brief = integer(tiers["ttl_30m_tokens"], 0, written)
-                check(brief + integer(tiers["ttl_12h_tokens"]) == written)
-            cost = (rate * (20*(n-cached-written) + cached + 25*brief + 50*(written-brief)) + 19)//20
-            self.settle(upper, cost + m*out_rate, inputs=n, outputs=m)
+            self.settle_generation(result, inputs, upper)
             return result
-        except BaseException:
+        except BaseException as exc:
             self.stop = True
+            self.record_failure(phase, exc.reason if isinstance(exc, Rejected) else "interrupted")
             raise
+
+    def settle_generation(self, result, inputs, upper):
+        # A rejected response must leave both the hold and usage counters intact.
+        p = self.policy
+        rate, out_rate = RATES[p.model]
+        check(isinstance(result, dict), "invalid_reply")
+        check(result.get("status") != "incomplete", "incomplete")
+        check(result.get("status") == "completed", "invalid_status")
+        check(result.get("model") == p.model, "model_mismatch")
+        check(result.get("service_tier") == "default", "service_tier")
+        usage = result.get("usage")
+        check(isinstance(usage, dict), "missing_usage")
+        n = integer(usage.get("input_tokens"), inputs, inputs, reason="input_tokens")
+        m = integer(usage.get("output_tokens"), 0, p.output, reason="output_tokens")
+        if "total_tokens" in usage:
+            integer(usage["total_tokens"], n + m, n + m, reason="total_tokens")
+        details = usage.get("input_tokens_details")
+        check(isinstance(details, dict), "cache_reads")
+        cached = integer(details.get("cached_tokens"), 0, n, reason="cache_reads")
+        written = integer(details.get("cache_write_tokens"), 0, n - cached, reason="cache_writes")
+        # Charge the longer write TTL when a breakdown is unavailable.
+        tiers = details.get("cache_write_tokens_details")
+        brief = 0
+        if tiers is not None:
+            check(isinstance(tiers, dict), "cache_breakdown")
+            brief = integer(tiers.get("ttl_30m_tokens"), 0, written, reason="cache_breakdown")
+            integer(tiers.get("ttl_12h_tokens"), written - brief, written - brief, reason="cache_breakdown")
+        cost = (rate * (20*(n-cached-written) + cached + 25*brief + 50*(written-brief)) + 19)//20
+        self.settle("generate", upper, cost + m*out_rate, inputs=n, outputs=m)
+
+
+# Transport.swift emits fixed exits and no response body on failure.
+HELPER_FAILURES = {2: "keychain", 10: "credential_format", 11: "http_401", 12: "http_403",
+                   13: "http_429", 14: "http_error", 15: "oversized"}
+
+
+def reject_constant(_):
+    # Python's JSON decoder otherwise accepts NaN and infinities.
+    raise Rejected("invalid_reply")
 
 
 def transmit(budget, sender, op, payload, ticket):
@@ -376,7 +430,12 @@ def transmit(budget, sender, op, payload, ticket):
             if child.poll() is None:
                 child.kill()
                 child.wait()
-    check(child.returncode == 0 and len(data) <= LIMIT and not ticket.exists())
-    result = json.loads(data, object_pairs_hook=unique)
-    check(isinstance(result, dict))
+    check(child.returncode == 0, HELPER_FAILURES.get(child.returncode, "transport"))
+    check(not ticket.exists(), "transport")
+    check(len(data) <= LIMIT, "oversized")
+    try:
+        result = json.loads(data, object_pairs_hook=unique, parse_constant=reject_constant)
+    except (ValueError, RecursionError):
+        raise Rejected("invalid_reply") from None
+    check(isinstance(result, dict), "invalid_reply")
     return result
