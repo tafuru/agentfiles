@@ -1,5 +1,7 @@
 """Exercise cancellation around setup, without live processes or keys."""
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -27,6 +29,7 @@ class Deadlines(unittest.TestCase):
                 runner.tracked("HEAD", stale)
             proc.assert_not_called()
 
+    @unittest.skipUnless(sys.platform == "darwin", "native client preparation on macOS")
     def test_deadline_during_client_preparation_prevents_launch(self):
         from contextlib import contextmanager
         import time
@@ -47,6 +50,7 @@ class Deadlines(unittest.TestCase):
             with self.assertRaises(Blocked):
                 gateway.drive(w, gateway.Script({}), "gpt-6.3-astra", "medium", 1,
                               profile=(runner.HERE / "mock.sb").read_text(), deadline=deadline)
+            self.assertGreater(moment[0], deadline)
             invoke.assert_not_called()
 
     def test_one_git_batch_is_reused_across_fresh_homes(self):
@@ -58,6 +62,28 @@ class Deadlines(unittest.TestCase):
                     self.assertTrue(Path(env["CODEX_HOME"], "AGENTS.md").is_file())
             self.assertEqual(len([c for c in start.call_args_list if "cat-file" in c.args[0]]), 1)
 
+    def test_ci_rejects_live_work_before_preparation(self):
+        from budget import Policy, preview
+        from test_budget import SAMPLE
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            config = root / "settings"
+            config.write_bytes(SAMPLE)
+            config.chmod(0o600)
+            policy = Policy.load(config)
+            approval = preview(policy, live.settings(6, policy))
+            # Exercise each guard independently on every host.
+            for platform, ci in (("linux", ""), ("darwin", "true")):
+                with self.subTest(platform=platform, ci=ci), patch("live.sys", platform=platform), \
+                        patch.dict(os.environ, {"CI": ci}), patch("live.settings") as plan, \
+                        patch("live.build") as build, patch("live.transmit") as send:
+                    with self.assertRaises(Blocked):
+                        live.submit(root, policy, 6, approval)
+                    plan.assert_not_called()
+                    build.assert_not_called()
+                    send.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "darwin" and not os.environ.get("CI"), "local macOS preflight")
     def test_slow_initial_git_check_cannot_restart_the_case_clock(self):
         import time
         from budget import Policy, preview
@@ -75,14 +101,16 @@ class Deadlines(unittest.TestCase):
                 clock[0] += 6
                 return ""
 
-            with patch("live.git", side_effect=slow), patch("live.build") as build, \
+            with patch("live.git", side_effect=slow) as inspect, patch("live.build") as build, \
                     patch("live.transmit") as send, patch("time.monotonic", side_effect=lambda: clock[0]), \
                     patch("live.drive", side_effect=Blocked("no client")):
                 with self.assertRaises(Blocked):
                     live.main(["run", "--case", "6", "--approve", approval], root, config)
+                inspect.assert_called_once()
                 build.assert_not_called()
                 send.assert_not_called()
 
+    @unittest.skipUnless(sys.platform == "darwin" and not os.environ.get("CI"), "local macOS preflight")
     def test_expiry_precedes_second_git_call(self):
         from budget import Policy, preview
         from test_budget import SAMPLE
@@ -102,8 +130,10 @@ class Deadlines(unittest.TestCase):
                     clock.return_value += 2
                     return plan["revision"]
 
-                with patch("live.revision", side_effect=slow_revision), patch("live.git", return_value="") as status, \
-                        patch("live.build") as build, self.assertRaises(Blocked):
+                with patch("live.revision", side_effect=slow_revision) as revision, \
+                        patch("live.git", return_value="") as status, patch("live.build") as build, \
+                        self.assertRaises(Blocked):
                     live.main(["run", "--case", "6", "--approve", code], root, config)
+                revision.assert_called_once()
                 status.assert_not_called()
                 build.assert_not_called()
