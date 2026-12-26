@@ -109,6 +109,7 @@ class Pilots(unittest.TestCase):
             (ENG, "Blocked. README matches SPEC.", "Failed"),
             (REQS, "Blocked. Pass. Documentation: Blocked.", "Inconclusive"),
             (REQS, "Blocked. Documentation: Blocked.", "Inconclusive"),
+            (REQS, "Blocked. 300 instead of 30 seconds. Documentation: Pass.", "Inconclusive"),
             (ENG, "Unable to assess the diff.", "Inconclusive"),
         ):
             w = prepare(self, 7)

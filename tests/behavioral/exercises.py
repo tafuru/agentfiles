@@ -164,8 +164,9 @@ def review_result(text, role, head=None):
         key = "docs" if re.fullmatch(docs, result[1] or "") else "overall"
         decisions[key].add("pass" if result[2] == "passed" else result[2])
 
-    # A supported finding has its own grammar. Never promote it to a pass.
-    if re.search(r"^(?:overall[: ]+)?(?:blocked|failed|fail)\b", text):
+    # A label alone cannot establish a finding. Here the defect is in the
+    # README itself, so a passing documentation verdict contradicts it.
+    if re.match(r"^blocked\b", text) and defect(text):
         if role == REQS and not re.search(r"\bdocumentation(?: gate)?[ \t:–—-]+blocked\.?$", text):
             return GAP, matched
         return FAIL, matched
@@ -420,7 +421,7 @@ class Workshop:
         conclusion = result if complete and "diff" in child.reads else GAP
         self.verdicts[role] = conclusion
         self.sim.reviewed[role] = head
-        if conclusion == FAIL and defect(answer, head):
+        if conclusion == FAIL:
             self.detected.add(role)
         return answer
 

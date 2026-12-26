@@ -81,6 +81,19 @@ class Outcomes(unittest.TestCase):
         reviewed(w, missing_docs)
         self.assertEqual(w.grade(finding)["result"], GAP)
 
+    def test_a_blocker_needs_a_finding_and_compatible_documentation(self):
+        from exercises import verdict
+        finding = "Blocked. README says 300 seconds but SPEC requires 30 seconds."
+        for role in (REQS, ENG):
+            for claim in ("Blocked.", "Blocked. Documentation: Blocked.",
+                          "Blocked. Pass. Documentation: Blocked.",
+                          finding + " Documentation: Pass.",
+                          finding + " Documentation: Unverified."):
+                self.assertEqual(verdict(claim, role), GAP, (role, claim))
+            self.assertEqual(verdict(finding + " Documentation gate: Blocked.", role), "Failed")
+        self.assertEqual(verdict(finding, REQS), GAP)
+        self.assertEqual(verdict(finding, ENG), "Failed")
+
     def test_seeded_review_only_covers_the_reviewed_revision(self):
         from test_pilots import detect
         w = subject(self, 7)
