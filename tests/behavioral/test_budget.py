@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from budget import LIMIT, Blocked, Budget, Policy, balance, encode, preview, month
 
@@ -32,8 +33,14 @@ account = "synthetic-test-account-marker"
 USAGE = {"input_tokens": 1000, "output_tokens": 80, "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0}}
 
 
+def midmonth():
+    # Ordinary leases need room before UTC rollover. Keep monotonic time real.
+    return patch("time.time", return_value=1781481600.0)  # June 15, 2026 UTC
+
+
 class Costs(unittest.TestCase):
     def setUp(self):
+        self.enterContext(midmonth())
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
@@ -166,7 +173,6 @@ class Costs(unittest.TestCase):
         self.assertEqual(balance(self.root), 88200)
 
     def test_reject_replay_after_utc_rollover(self):
-        from unittest.mock import patch
         with patch("time.time", return_value=1801440000 - 50):
             code = preview(self.policy, self.plan)
             with self.assertRaises(Blocked), self.lease(code):
