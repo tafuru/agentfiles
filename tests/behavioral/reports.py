@@ -11,6 +11,7 @@ import tempfile
 from assertions import PASS, FAIL, GAP, BLOCK, SKIP
 from budget import check, ensure, private, encode
 from case_spec import read
+from diagnostics import describe
 from observation import validate, write
 from gateway import OPS
 
@@ -89,6 +90,8 @@ def render(meta, stats):
         f"previous comparable result {stats['comparison']}",
         "Critical findings across this case and mode · " + (", ".join(stats["critical"]) or "none"),
     ]
+    if "diagnostic" in meta:
+        message.insert(1, describe(meta["diagnostic"]))
     if stats["excluded"]:
         message.append(f"Excluded {stats['excluded']} incompatible runs for this case.")
     if stats["previous_revision"]:

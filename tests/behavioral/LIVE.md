@@ -17,11 +17,7 @@ Planning does not access Keychain or the network. The comparison uses the merge 
 
 ## Configure the local broker
 
-Create a private file at `~/.config/agentfiles/behavioral.toml` with permissions `0600`. Use a dedicated API project and a generic password in the login keychain. The two identifiers in this example select the item. Use your own identifiers. Enter the key at the prompt on a trusted Mac. Avoid putting it on the command line, in the checkout, in chat or in the TOML file.
-
-```sh
-/usr/bin/security add-generic-password -s demo.exercises -a demo -T "" -w
-```
+Create a private file at `~/.config/agentfiles/behavioral.toml` with permissions `0600`. Use a dedicated API project. In Keychain Access on a trusted Mac, save the full key as a generic password in the login keychain. Set the item's name and account to your chosen `service` and `account`. Keep access confirmation enabled. Keep the key out of command arguments, the checkout, chat and the TOML file.
 
 Here is an example configuration for a small local trial.
 
@@ -68,6 +64,21 @@ python3 -B tests/behavioral/live.py run --case 6 --approve '<approval reference 
 The plan shows an illustrative estimate based on the operations in the scripted cases. It includes every participant, repeated history and counting fees. A warning means the example exceeds a configured limit. Actual transcripts and usage vary. The controller checks the measured input and reserves the maximum generation charge even when the estimate is lower.
 
 Approval covers the listed case only, including any selected reviewers and all bounded count and generation requests. It expires 15 minutes after planning, even if the run is still in progress. The case timer includes preparation. Cleanup and private reporting can finish later. Review and approve a fresh plan for another attempt. The local provider rebuilds requests from reviewed shared instructions, role definitions, synthetic task data and tool interactions. It sends them only to the two listed OpenAI endpoints, using `store=false` for generations. Check the [API data controls](https://developers.openai.com/api/docs/guides/your-data) before sharing inputs. Local privacy controls cannot change provider retention.
+
+## Diagnose an interrupted run
+
+Look for a line such as `Stopped during generate · total_tokens` in the terminal or private `report.md`. The same phase and reason appear in `metadata.json` under `diagnostic`. This is the first recorded failure across the parent and reviewers. Always check the verdict, critical findings and balances separately.
+
+| Phase | What to check |
+| --- | --- |
+| `count` | The input count and its prerequisites. A local limit can stop a request before dispatch. |
+| `generate` | The generation allowance, transfer and usage checks. For example, `total_tokens` means the total failed validation against the input and output counts. An HTTP 200 alone cannot confirm the charge. |
+| `output` | Usage already settled. Check the supported message and tool formats or the disclosure warning. |
+| `run` | Check the local setup, client and final source checks. An interruption without more specific evidence does not establish an API failure. |
+
+For either request, `keychain` means local lookup failed and `credential_format` means the stored value failed validation. For `http_401`, check project access and the full key in Keychain Access. The interactive [security prompt](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/keychain_add.c#L523) uses [getpass](https://github.com/apple-oss-distributions/Libc/blob/main/gen/FreeBSD/getpass.3#L53), which can truncate long keys. Never share the key for diagnosis.
+
+An `interrupted` reason gives no finer cause. Older reports and uninterrupted runs omit the diagnostic. Setup failures can occur before a report exists. If the ledger balance cannot be verified, the terminal warns you and the runner withholds the report. Keep reservations in place and check provider usage before considering another separately approved run.
 
 ## Interpret results
 

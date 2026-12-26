@@ -16,7 +16,7 @@ from case_spec import HERE
 from exercises import Workshop, scenarios, select, REVIEWS, ROLES
 from gateway import drive
 from reports import publish, usd
-from runner import MAX_BLOB, MAX_BODY, PROJECT, revision, bounded, read_tree, tracked
+from runner import Blocked, MAX_BLOB, MAX_BODY, PROJECT, revision, bounded, read_tree, tracked
 
 SUITE = ("behavioral/*.py", "behavioral/Transport.swift", "behavioral/mock.sb",
          "behavioral/cases/*.json", "routing/cases/*.json")
@@ -100,10 +100,17 @@ class Provider:
         if actor != "parent":
             check(p.children and actor in ROLES and self.budget.plan["case"] in REVIEWS)
         check(body["model"] == p.model and body["reasoning"]["effort"] == ROLES.get(actor, p.effort))
-        return self.budget.request(body, self.send)["output"]
+        return self.budget.request(body, self.send).get("output")
+
+    def reject_output(self, disclosure):
+        self.budget.record_failure("output", "disclosure" if disclosure else "invalid_output")
 
     def cancel(self):
         self.budget.revoke()
+
+
+class UnverifiedBalance(Blocked):
+    """A report with unverified costs must never be published."""
 
 
 def submit(root, policy, n, code):
@@ -138,12 +145,18 @@ def submit(root, policy, n, code):
             except (Exception, KeyboardInterrupt):
                 interrupted = True
                 budget.revoke()
-            budget.verify_balance()
+                budget.record_failure("run", "interrupted")
+            try:
+                budget.verify_balance()
+            except Exception:
+                raise UnverifiedBalance from None
             report = w.grade(answer, interrupted)
             meta = dict(plan, version=w.version if interrupted else version, mode="live", month=budget.period,
                         duration_ms=int((time.monotonic()-started)*1000), calls=budget.calls,
                         input_tokens=budget.inputs, output_tokens=budget.outputs,
                         spent=budget.spent, held=budget.held, month_used=budget.total)
+            if budget.diagnostic is not None:
+                meta["diagnostic"] = budget.diagnostic
             _, summary = publish(root, w, report, meta)
             print(summary)
             return 0 if report["result"] == "Passed" else 1
@@ -180,7 +193,11 @@ def main(argv=None, root=STATE, config=CONFIG):
     args = parser.parse_args(argv)
     if args.action == "run":
         check(args.case and args.approve)
-        return submit(root, Policy.load(config), args.case, args.approve)
+        try:
+            return submit(root, Policy.load(config), args.case, args.approve)
+        except UnverifiedBalance:
+            print("Blocked: could not verify the ledger balance. No report was saved.")
+            return 1
     cases = ([args.case] if args.case else
              select(args.skill or (), changed(args.changed_since) if args.changed_since else None))
     if not cases and args.changed_since and args.action == "plan" and not args.approve:
