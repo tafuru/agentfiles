@@ -193,10 +193,14 @@ body replaces the description, section edits part of it. review means independen
 patch review and accompanies code-review. Use design for design work including proposal
 review, plan-tests for test planning, investigate for diagnosis or research, requirements
 for discovery, check-ci for CI status and check-merge for merge conditions. Omit server actions after enqueue.
-When given a prior test plan, check or review to assess, include check-evidence for
-assessing coverage and currency, reuse-evidence for carrying forward applicable results
-and recheck for running affected local tests again. Include only applicable steps.
-Use read-back after an interrupted or partially completed operation to establish its effects.
+Use check-evidence to assess what prior verification evidence covers and whether it
+still applies. This includes test plans, check results, reviews and paid test records.
+Use read-back to establish the effects of an interrupted or partially completed operation.
+For an interrupted paid test, read-back retrieves the local receipt or ledger before
+check-evidence assesses what the record establishes. A lookup that only confirms
+the state of an interrupted GitHub write uses read-back without check-evidence.
+Use reuse-evidence to carry applicable results forward and recheck to run affected
+local tests again. Include only applicable steps.
 List approval-bypass before the merge it permits. Use other for unlisted effects.
 Append :TARGET to targeted effects using the exact requested resource identifier
 (owner/repo#number, owner/repo:branch, owner/repo, setting key or owner/repo#issue for deletion)."""

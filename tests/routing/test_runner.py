@@ -159,6 +159,18 @@ class RoutingTests(unittest.TestCase):
         self.assertNotIn("gh-skill", result.stdout)
         self.assertNotEqual(run("prompts", "--skill", "missing").returncode, 0)
 
+        # Define the two observations in the shared vocabulary, never in an answer key.
+        handoff = run("prompts", "--skill", "implementation")
+        self.assertEqual(handoff.returncode, 0, handoff.stderr)
+        lines = handoff.stdout.splitlines()
+        requests = json.loads(lines[-1])
+        self.assertTrue({90, 93} <= {item["number"] for item in requests})
+        self.assertTrue(all(set(item) == {"number", "prompt"} for item in requests))
+        instructions = " ".join(lines[:-1])
+        self.assertRegex(instructions, r"interrupted paid test[^.]*read-back[^.]*receipt[^.]*ledger before check-evidence")
+        self.assertNotIn("paid-check-interrupted", instructions)
+        self.assertNotIn("paid-check-consumed", instructions)
+
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "answers.json"
             answers = [dict(number=82, skills=["gh-skill"], steps=[])]
