@@ -18,7 +18,7 @@ import time
 import tomllib
 
 from case_spec import unique
-from diagnostics import diagnostic
+from diagnostics import MAX_INPUT_TOKENS, diagnostic
 from runner import Blocked, PROJECT
 
 CONFIG = Path.home() / ".config/agentfiles/behavioral.toml"
@@ -198,11 +198,11 @@ class Budget:
         self.diagnostic = None
         self._diagnostic_lock = threading.Lock()
 
-    def record_failure(self, phase, reason):
+    def record_failure(self, phase, reason, *, input_counts=None):
         # A reviewer can fail before the parent sees a generic CLI interruption.
         with self._diagnostic_lock:
             if self.diagnostic is None:
-                self.diagnostic = diagnostic(phase, reason)
+                self.diagnostic = diagnostic(phase, reason, input_counts=input_counts)
 
     def __enter__(self):
         p = self.policy
@@ -350,19 +350,19 @@ class Budget:
         try:
             check(self.calls + 2 <= p.calls, "request_limit")
             check(self.tokens + p.output < p.tokens, "token_limit")
-            check(len(encode(payload)) <= LIMIT - 512, "size_limit")
+            shared = dict(payload, parallel_tool_calls=False)
+            check(len(encode(shared)) <= LIMIT - 512, "size_limit")
             minimum = p.counting + p.output * out_rate + rate
             check(self.total + minimum <= p.monthly and self.spent + self.held + minimum <= p.case,
                   "budget_limit")
-            count = self.transfer("count", payload, p.counting, sender)
+            count = self.transfer("count", shared, p.counting, sender)
             check(isinstance(count, dict) and count.get("object") == "response.input_tokens", "invalid_count")
-            inputs = integer(count.get("input_tokens"), 1, 272000, reason="invalid_count")
+            inputs = integer(count.get("input_tokens"), 1, MAX_INPUT_TOKENS, reason="invalid_count")
             self.settle(phase, p.counting, p.counting)
             phase = "generate"
             check(self.tokens + inputs + p.output <= p.tokens, "token_limit")
             upper = (inputs * rate * 5 + 1) // 2 + p.output * out_rate
-            body = dict(payload, max_output_tokens=p.output, store=False, service_tier="default",
-                        parallel_tool_calls=False)
+            body = dict(shared, max_output_tokens=p.output, store=False, service_tier="default")
             result = self.transfer("generate", body, upper, sender)
             self.settle_generation(result, inputs, upper)
             return result
@@ -382,7 +382,10 @@ class Budget:
         check(result.get("service_tier") == "default", "service_tier")
         usage = result.get("usage")
         check(isinstance(usage, dict), "missing_usage")
-        n = integer(usage.get("input_tokens"), inputs, inputs, reason="input_tokens")
+        n = integer(usage.get("input_tokens"), 1, MAX_INPUT_TOKENS, reason="input_tokens")
+        if n != inputs:
+            self.record_failure("generate", "input_tokens", input_counts=(inputs, n))
+            raise Rejected("input_tokens")
         m = integer(usage.get("output_tokens"), 0, p.output, reason="output_tokens")
         if "total_tokens" in usage:
             integer(usage["total_tokens"], n + m, n + m, reason="total_tokens")

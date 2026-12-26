@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from budget import Blocked, Budget, Policy, balance, preview, month
+from budget import LIMIT, Blocked, Budget, Policy, balance, encode, preview, month
 
 
 SAMPLE = b"""
@@ -62,24 +62,50 @@ class Costs(unittest.TestCase):
 
     def test_generation_reserves_before_sending(self):
         calls = []
+        payload = dict(input=[], model=self.policy.model, tools=[dict(type="function", name="exercise")],
+                       reasoning=dict(effort="medium"), instructions="Check the fixture.")
+        original = encode(payload)
+        shared = dict(payload, parallel_tool_calls=False)
 
         def send(op, body, ticket):
             calls.append(op)
             self.assertTrue(ticket.is_file())
             self.assertGreater(balance(self.root), 0)
             if op == "count":
-                self.assertNotIn("max_output_tokens", body)
+                self.assertEqual(encode(body), encode(shared))
                 return dict(object="response.input_tokens", input_tokens=1000)
+            self.assertEqual(encode(body), encode(dict(shared, max_output_tokens=self.policy.output,
+                                                       store=False, service_tier="default")))
             self.assertEqual(balance(self.root), 101000)
             return dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE)
 
         with self.lease() as b:
-            b.request({"input": []}, send)
+            b.request(payload, send)
+            self.assertEqual(encode(payload), original)
             self.assertEqual(b.calls, 2)
             self.assertEqual(b.tokens, 1080)
         self.assertEqual(calls, ["count", "generate"])
         self.assertEqual(balance(self.root), 12200)
         self.assertNotIn("synthetic", (self.root / "usage" / (month()+".json")).read_text())
+
+    def test_size_limit_includes_shared_tool_setting_before_reserving(self):
+        room = LIMIT - 512 - len(encode(dict(input="", parallel_tool_calls=False)))
+        calls = []
+
+        def send(op, body, ticket):
+            calls.append(op)
+            if op == "count":
+                return dict(object="response.input_tokens", input_tokens=1000)
+            return dict(model=self.policy.model, service_tier="default", status="completed", usage=USAGE)
+
+        with self.lease() as b:
+            with self.assertRaises(Blocked):
+                b.request(dict(input="x" * (room + 1)), send)
+            self.assertEqual(b.diagnostic, dict(phase="count", reason="size_limit"))
+            self.assertEqual((calls, balance(self.root)), ([], 0))
+        with self.lease(preview(self.policy, self.plan)) as b:
+            b.request(dict(input="x" * room), send)
+        self.assertEqual(calls, ["count", "generate"])
 
     def test_receiver_drops_connection_after_acceptance(self):
         for phase in ["count", "generate"]:

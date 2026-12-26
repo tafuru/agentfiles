@@ -21,7 +21,7 @@ class Diagnostics(unittest.TestCase):
         self.policy = Policy.load(config)
         self.reply = dict(model=self.policy.model, status="completed", service_tier="default", usage=USAGE)
 
-    def rejected(self, reason, reply, *, phase="generate"):
+    def rejected(self, reason, reply, *, phase="generate", **details):
         calls = []
 
         def send(op, body, ticket):
@@ -38,7 +38,7 @@ class Diagnostics(unittest.TestCase):
                 with self.assertRaises(Blocked):
                     b.request({}, send)
             b.revoke()
-            self.assertEqual(b.diagnostic, dict(phase=phase, reason=reason))
+            self.assertEqual(b.diagnostic, dict(phase=phase, reason=reason, **details))
             self.assertEqual((b.inputs, b.outputs), (0, 0))
         self.assertEqual(calls, ["count"] if phase == "count" else ["count", "generate"])
         stored = ledger(self.root, month())
@@ -97,7 +97,7 @@ class Diagnostics(unittest.TestCase):
             ("model_mismatch", {"model": "other-model"}),
             ("service_tier", {"service_tier": None}),
             ("missing_usage", {"usage": None}),
-            ("input_tokens", {"usage": dict(USAGE, input_tokens=1001)}),
+            ("input_tokens", {"usage": {}}),
             ("output_tokens", {"usage": dict(USAGE, output_tokens=True)}),
             ("total_tokens", {"usage": dict(USAGE, total_tokens=0)}),
             ("cache_reads", {"usage": dict(USAGE, input_tokens_details={})}),
@@ -108,6 +108,46 @@ class Diagnostics(unittest.TestCase):
         ]:
             with self.subTest(reason=reason):
                 self.rejected(reason, dict(self.reply, **fields))
+
+    def test_mismatches_preserve_holds_and_only_report_bounded_integers(self):
+        for reported in (1, 999, 1001, 272000):
+            with self.subTest(reported=reported):
+                reply = dict(self.reply, usage=dict(USAGE, input_tokens=reported))
+                self.rejected("input_tokens", reply, expected_input_tokens=1000, reported_input_tokens=reported)
+        for invalid in (None, True, 1000.0, -1, 0, 272001, "1000", "private-marker"):
+            with self.subTest(invalid=invalid):
+                self.rejected("input_tokens", dict(self.reply, usage=dict(USAGE, input_tokens=invalid)))
+        self.rejected("service_tier", dict(self.reply, service_tier=None, usage=dict(USAGE, input_tokens=999)))
+
+    def test_exact_integer_equality_at_the_input_limits(self):
+        from dataclasses import replace
+        policy = replace(self.policy, tokens=300000, case=6000000, monthly=10000000)
+        for expected in (1, 272000):
+            with self.subTest(expected=expected), Budget(self.root, policy, {}, preview(policy, {})) as b:
+                send = MagicMock(side_effect=[dict(object="response.input_tokens", input_tokens=expected),
+                                              dict(self.reply, usage=dict(USAGE, input_tokens=expected))])
+                b.request({}, send)
+                self.assertEqual((b.inputs, b.held, b.diagnostic), (expected, 0, None))
+        with Budget(self.root, policy, {}, preview(policy, {})) as b:
+            send = MagicMock(side_effect=[dict(object="response.input_tokens", input_tokens=1),
+                                          dict(self.reply, usage=dict(USAGE, input_tokens=True))])
+            with self.assertRaises(Blocked):
+                b.request({}, send)
+            self.assertEqual(b.diagnostic, dict(phase="generate", reason="input_tokens"))
+
+    def test_legacy_and_invalid_input_diagnostics(self):
+        legacy = dict(phase="generate", reason="input_tokens")
+        prior = row(result="Blocked", diagnostic=legacy)
+        self.assertIn("generate · input_tokens", render(prior, statistics([], prior)))
+        pair = dict(legacy, expected_input_tokens=1000, reported_input_tokens=999)
+        for invalid in (dict(legacy, reported_input_tokens=999), dict(legacy, expected_input_tokens=1000),
+                        dict(pair, phase="count"), dict(pair, reason="output_tokens"), dict(pair, extra=1),
+                        dict(pair, reported_input_tokens=1000), dict(pair, expected_input_tokens=True),
+                        dict(pair, reported_input_tokens=999.0), dict(pair, reported_input_tokens="private-marker"),
+                        dict(pair, expected_input_tokens=0), dict(pair, reported_input_tokens=272001)):
+            current = row(diagnostic=invalid)
+            with self.subTest(invalid=invalid), self.assertRaises(Blocked):
+                render(current, statistics([prior], current))
 
     def test_diagnostic_must_use_known_fields_and_values(self):
         for fields in [dict(phase="count", reason="private-marker"),

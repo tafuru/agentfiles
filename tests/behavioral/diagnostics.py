@@ -2,6 +2,7 @@
 from runner import Blocked
 
 
+MAX_INPUT_TOKENS = 272_000
 PHASES = ("count", "generate", "output", "run")
 HINTS = {
     "keychain": "Check access to the selected Keychain item.",
@@ -38,15 +39,34 @@ HINTS = {
 }
 
 
-def diagnostic(phase, reason):
-    if phase not in PHASES or reason not in HINTS:
+def validate(record):
+    if (not isinstance(record, dict) or record.get("phase") not in PHASES
+            or type(record.get("reason")) is not str or record["reason"] not in HINTS):
         raise Blocked("Unknown diagnostic")
-    return dict(phase=phase, reason=reason)
+    if record.keys() == {"phase", "reason"}:
+        return
+    if (record.keys() != {"phase", "reason", "expected_input_tokens", "reported_input_tokens"}
+            or record["phase"] != "generate" or record["reason"] != "input_tokens"):
+        raise Blocked("Invalid diagnostic")
+    expected, reported = record["expected_input_tokens"], record["reported_input_tokens"]
+    if (not all(type(n) is int and 1 <= n <= MAX_INPUT_TOKENS for n in (expected, reported))
+            or expected == reported):
+        raise Blocked("Invalid input counts")
+
+
+def diagnostic(phase, reason, *, input_counts=None):
+    record = dict(phase=phase, reason=reason)
+    if input_counts is not None:
+        record["expected_input_tokens"], record["reported_input_tokens"] = input_counts
+    validate(record)
+    return record
 
 
 def describe(record):
-    if set(record) != {"phase", "reason"}:
-        raise Blocked("Invalid diagnostic")
+    validate(record)
     phase, reason = record["phase"], record["reason"]
-    diagnostic(phase, reason)
-    return f"Stopped during {phase} · {reason} · {HINTS[reason]}"
+    hint = HINTS[reason]
+    if "expected_input_tokens" in record:
+        hint = (f"Expected {record['expected_input_tokens']} input tokens, "
+                f"reported {record['reported_input_tokens']}. Check the shared request settings.")
+    return f"Stopped during {phase} · {reason} · {hint}"
