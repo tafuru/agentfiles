@@ -10,6 +10,19 @@ Run these commands from the repository root with Bash and Python 3. The tests us
 
 Expect `OK`. The script uses a temporary home directory to test installation, conflict handling, repeated runs, and removal. It also checks links to skill resources and validates the [routing cases](routing/cases/).
 
+## Check pull requests
+
+The [offline workflow](../.github/workflows/offline.yml) runs one Ubuntu job when a PR opens, reopens or receives new commits. A newer run cancels unfinished work for that PR. The job has a ten-minute limit. It uses [locked checkout](../.github/workflows/actions.lock) with read-only repository access and disables credential persistence.
+
+Reproduce the steps from the tested revision with Bash, `shasum`, Git with `--no-lazy-fetch` support and Python 3.11 or later.
+
+```sh
+./test-install.sh
+python3 -B -m unittest discover -s tests/behavioral
+```
+
+The installer test includes skill links and routing. Offline budget tests use a fixed date so that ordinary checks can run near a UTC month boundary. The rollover test sets its own dates. The second command checks that CI rejects live execution before setup. Linux skips the native client and macOS preflight tests, including their deadline checks. Run the same suite locally on a Mac to exercise them. The CI job needs no model key or signing setup. Keep native CLI isolation tests and opt-in model runs local. A passing PR title check covers only the title. Check the separate **Test skills offline** result and its revision before relying on it.
+
 ## Check review agents
 
 After installing, start a fresh Codex session. Ask it to launch each named reviewer in turn with a read-only task and no fallback. Verify that each returns a result. A listed name alone does not establish that Codex can load the role file.

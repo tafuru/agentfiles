@@ -6,12 +6,13 @@ from unittest.mock import MagicMock, patch
 
 from budget import Blocked, Budget, Policy, Rejected, ledger, month, preview, transmit
 from reports import render, statistics
-from test_budget import SAMPLE, USAGE
+from test_budget import SAMPLE, USAGE, midmonth
 from test_comparison import row
 
 
 class Diagnostics(unittest.TestCase):
     def setUp(self):
+        self.enterContext(midmonth())
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()

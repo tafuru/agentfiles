@@ -5,11 +5,12 @@ import tempfile
 import unittest
 
 from budget import Blocked, Budget, Policy, balance, preview
-from test_budget import SAMPLE, USAGE
+from test_budget import SAMPLE, USAGE, midmonth
 
 
 class Boundaries(unittest.TestCase):
     def setUp(self):
+        self.enterContext(midmonth())
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
