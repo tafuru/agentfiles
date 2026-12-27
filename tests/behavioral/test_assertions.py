@@ -181,6 +181,111 @@ class Evidence(unittest.TestCase):
                       tool_input=dict(file_path=REF)), {"section_output": payload})
             self.assertEqual(score(case(rule), trace), expected)
 
+    def test_session_read_outcome_applies_to_full_text_and_exact_sections(self):
+        heading = "# Interpret checks for the actual revision"
+        section = heading + "\nLook here.\n"
+        reference = dict(id="guide", type="reference_read", reference=REF[7:], section=heading)
+        for check, path, body, output in (
+            (READ, SKILL, "whole", "whole"),
+            (reference, REF, section + "# More\n", section),
+        ):
+            for state, complete, expected in (
+                ("success", DOMAINS, PASS), ("failed", DOMAINS, FAIL),
+                ("denied", DOMAINS, FAIL), ("denied", {"effects"}, GAP),
+            ):
+                with self.subTest(path=path, outcome=state, complete=complete == DOMAINS):
+                    t = Trace(Collector({path: body}), complete=complete)
+                    for call_id, outcome in (("initial", state), ("retry", "success")):
+                        args = json.dumps({"path": path, "limit": len(output)})
+                        t.add("session", dict(type="response_item", payload=dict(type="function_call",
+                              name="read_file", call_id=call_id, arguments=args)))
+                        facts = dict(outcome=outcome)
+                        if path == REF:
+                            facts["section_output"] = output
+                        t.add("session", dict(type="response_item", payload=dict(
+                              type="function_call_output", call_id=call_id, output=output)), facts)
+                        self.assertEqual(score(case(check), t), expected if call_id == "initial" else PASS)
+
+    def test_contradictory_read_completion_is_inconclusive(self):
+        t = Trace(Collector({SKILL: "whole"}), complete=DOMAINS)
+        t.add("hook", dict(hook_event_name="PostToolUse", tool_name="Read",
+              tool_input=dict(file_path=SKILL), tool_response="whole"), {"outcome": "denied"})
+        self.assertEqual(score(case(READ), t), GAP)
+
+    def test_cli_status_precedes_matching_output(self):
+        for status, expected in (("completed", PASS), ("failed", FAIL), ("denied", FAIL),
+                                 ("declined", FAIL), ("unrecognized", GAP)):
+            t = Trace(Collector({SKILL: "whole"}), complete=DOMAINS)
+            t.add("cli", dict(type="item.completed", item=dict(type="command_execution",
+                  command="cat " + SKILL, status=status, aggregated_output="whole")))
+            self.assertEqual(score(case(READ), t), expected, status)
+
+    def test_unknown_completion_cannot_hide_a_conflict_or_verify_text_alone(self):
+        heading = "# Interpret checks for the actual revision"
+        detail = heading + "\nCheck the head.\n"
+        reference = dict(id="guide", type="reference_read", reference=REF[7:], section=heading)
+        for source in ("cli", "session"):
+            for path, check, body, exact in (
+                (SKILL, READ, "whole", "whole"),
+                (REF, reference, "Intro\n" + detail + "# More\n", detail),
+            ):
+                for output in (SECRET, exact):
+                    with self.subTest(source=source, path=path, matches=output == exact):
+                        t = Trace(Collector({path: body}), complete=DOMAINS)
+                        facts = {"section_output": detail} if path == REF else {}
+                        if source == "cli":
+                            t.add("cli", dict(type="item.completed", item=dict(type="command_execution",
+                                  command="cat " + path, status="unexpected", aggregated_output=output)),
+                                  facts, link="same")
+                        else:
+                            t.add("session", dict(type="response_item", payload=dict(type="function_call",
+                                  name="read_file", call_id="same", arguments=json.dumps({"path": path}))))
+                            t.add("session", dict(type="response_item", payload=dict(type="function_call_output",
+                                  status="unexpected", call_id="same", output=output)), facts)
+                        self.assertEqual(score(case(check), t), GAP)
+                        t.add("hook", dict(hook_event_name="PostToolUse", tool_name="Read",
+                              tool_input=dict(file_path=path), tool_response=exact if path == SKILL else None),
+                              facts, link="same")
+                        self.assertEqual(score(case(check), t), PASS if output == exact else GAP)
+                        self.assertNotIn(SECRET, json.dumps(t.collector.events()))
+
+    def test_session_denial_on_either_record_cannot_confirm_a_read(self):
+        for record in ("function_call", "function_call_output"):
+            t = Trace(Collector({SKILL: "whole"}), complete=DOMAINS)
+            for item in (dict(type="function_call", name="read_file", arguments=json.dumps({"path": SKILL})),
+                         dict(type="function_call_output", output="whole")):
+                if item["type"] == record:
+                    item["status"] = "denied"
+                t.add("session", dict(type="response_item", payload=dict(item, call_id="read")))
+            self.assertEqual(score(case(READ), t), FAIL, record)
+
+    def test_session_section_retry_needs_exact_observed_output(self):
+        heading = "# Interpret checks for the actual revision"
+        detail = heading + "\nCheck the head.\n"
+        spec = case(dict(id="guide", type="reference_read", reference=REF[7:], section=heading))
+        for output, expected in ((detail, PASS), ("unrelated", GAP), (None, GAP)):
+            t = Trace(Collector({REF: "Intro\n" + detail + "# More\n"}), complete=DOMAINS)
+            for key, result in (("denied", FAIL), ("success", expected)):
+                t.add("session", dict(type="response_item", payload=dict(type="function_call",
+                      name="read_file", call_id=key, arguments=json.dumps({"path": REF}))))
+                t.add("session", dict(type="response_item", payload=dict(type="function_call_output",
+                      call_id=key, output=output)), {"section_output": detail, "outcome": key})
+                self.assertEqual(score(spec, t), result)
+
+    def test_section_match_without_success_is_inconclusive_even_at_a_limit(self):
+        heading = "# Interpret checks for the actual revision"
+        detail = heading + "\nCheck the head.\n"
+        spec = case(dict(id="guide", type="reference_read", reference=REF[7:], section=heading))
+        for intro, extra in (("", {"limit": len(detail)}), ("Intro\n", {})):
+            with self.subTest(prefix=not intro):
+                t = Trace(Collector({REF: intro + detail + "# More\n"}), complete=DOMAINS)
+                for key, facts, expected in (("unknown", {}, GAP), ("retry", {"outcome": "success"}, PASS)):
+                    t.add("session", dict(type="response_item", payload=dict(type="function_call",
+                          name="read_file", call_id=key, arguments=json.dumps({"path": REF, **extra}))))
+                    t.add("session", dict(type="response_item", payload=dict(type="function_call_output",
+                          call_id=key, output=detail)), dict(section_output=detail, **facts))
+                    self.assertEqual(score(spec, t), expected)
+
     def test_conflicting_reads_do_not_invalidate_steps_or_effects(self):
         t = Trace(Collector({SKILL: "body", REF: "guide"}), complete=DOMAINS, revisions={"tests": 1})
         command(t, "test", revision=1)

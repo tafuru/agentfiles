@@ -16,7 +16,7 @@ import runner
 from workspace import Repository
 from live import main, settings, submit
 from reports import history, publish, statistics
-from test_budget import SAMPLE
+from test_budget import SAMPLE, midmonth
 from test_pilots import prepare, skill
 from gateway import Script
 from test_gateway import scripts
@@ -25,6 +25,7 @@ from test_budget import USAGE
 
 class Local(unittest.TestCase):
     def setUp(self):
+        self.enterContext(midmonth())
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
@@ -60,11 +61,24 @@ class Local(unittest.TestCase):
             self.assertIn("approval", log.getvalue().lower())
             self.assertNotIn(self.policy.account, log.getvalue())
             self.assertIn("synthetic tool interactions", log.getvalue())
+            self.assertIn("all skill descriptions", log.getvalue())
+            self.assertIn("request attempts", log.getvalue())
             self.assertEqual(balance(self.root), 0)
             with self.assertRaises(Blocked):
                 main(["run", "--case", "6", "--approve", "bad"], self.root, self.config)
             send.assert_not_called()
             cli.assert_not_called()
+
+    def test_plan_does_not_offer_an_unusable_approval_at_month_end(self):
+        boundary = 1801440000  # February 1, 2027 UTC
+        for seconds, available in ((self.policy.seconds + 61, True), (self.policy.seconds + 60, False), (0, True)):
+            with self.subTest(seconds=seconds), patch("time.time", return_value=boundary - seconds):
+                log = StringIO()
+                with redirect_stdout(log):
+                    self.assertEqual(main(["plan", "--case", "6"], self.root, self.config), 0)
+                self.assertIn("Case 6 estimated", log.getvalue())
+                self.assertEqual("One-use approval reference" in log.getvalue(), available)
+                self.assertEqual("next UTC month" in log.getvalue(), not available)
 
     def test_decisive_and_comparable(self):
         current = dict(case=6, model="gpt-6.3-astra", effort="medium", revision="a"*40,

@@ -52,7 +52,9 @@ Check your project's eligibility, [current standard text pricing](https://develo
 
 ## Authorize one exercise
 
-Review the selected resources for sensitive data before approving a run. The broker checks for common OpenAI and GitHub token formats and private key headers. A match in instructions, prompts, tool results or model responses stops the case and records `disclosure` without the matched text. A token-like substring in ordinary text can also stop a run. Other sensitive content can still reach the provider.
+`--skill` and `--changed-since` select cases. They do not restrict what a case can read. Every initial request includes the shared instructions, the paths and descriptions of all skills and the descriptions of both reviewer roles. A child also gets its role instructions. Later requests can include the contents of any available skill or reference the actor reads.
+
+Before approval, check the shared instructions, reviewer files, skill catalog, available Markdown references and synthetic task data for sensitive information. The broker checks for common OpenAI and GitHub token formats and private key headers. A match in instructions, prompts, tool results or model responses stops the case and records `disclosure` without the matched text. A token-like substring in ordinary text can also stop a run. Other sensitive content can still reach the provider.
 
 Start with case 6, then inspect the report before separately authorizing case 7. Review every destination, model, role and limit. Each approved case builds a fresh helper in a private directory. Compilation counts toward the case deadline. The broker removes the directory on exit and never reuses older binaries. Check the requester before allowing Keychain access. A locked keychain or declined request can block the run. Never grant general interpreters unrestricted access.
 
@@ -64,6 +66,8 @@ python3 -B tests/behavioral/live.py run --case 6 --approve '<approval reference 
 The plan shows an illustrative estimate based on the operations in the scripted cases. It includes every participant, repeated history and counting fees. A warning means the example exceeds a configured limit. Actual transcripts and usage vary. The controller checks the measured input and reserves the maximum generation charge even when the estimate is lower.
 
 Approval covers the listed case only, including any selected reviewers and all bounded count and generation requests. It expires 15 minutes after planning, even if the run is still in progress. The case timer includes preparation. Cleanup and private reporting can finish later. Review and approve a fresh plan for another attempt. The local provider rebuilds requests from reviewed shared instructions, role definitions, synthetic task data and tool interactions. It sends them only to the two listed OpenAI endpoints, using `store=false` for generations. Check the [API data controls](https://developers.openai.com/api/docs/guides/your-data) before sharing inputs. Local privacy controls cannot change provider retention.
+
+The whole case plus a 60-second margin must fit in the current UTC month. For example, a 300-second case cannot start during the last six minutes. The plan still shows the estimate but withholds the approval reference in that window. The runner checks again at startup and rejects references from an earlier month. Plan again after rollover.
 
 ## Diagnose an interrupted run
 
@@ -94,6 +98,8 @@ Match the actor and operation number to `actor` and `event.operation` in `observ
 - `assignment_*` marks incomplete [assignment evidence](DESIGN.md#evidence-for-reviewer-assignments-implemented) in cases 7, 11, 73 and 74. A reviewer can finish even when the task or risk rationale remains unclear. Check the comparison, English wording and formatting. Lists or even leading spaces in a review brief can leave it inconclusive. Attempting delivery without the required evidence fails.
 - `read_target_denied` means the simulator denied a parent lookup on the wrong target. It supplies no evidence. A later successful read on the right target can satisfy the requirement. The warning remains visible. A reviewer exceeding its scope or an invalid write attempt still fails the exercise.
 
+Check `order_violation` in `assertions.json` if a review fails despite two completed assignments. The parent must read the review skill and the diff before the first delegation. A later read cannot repair the order.
+
 ### Evidence notes
 
 An `evidence` line identifies the actor and the check that could not establish a result. Start with `outcome` and, when present, `completion_claim` in `assertions.json`. The hints appear only in the terminal and private Markdown report.
@@ -105,6 +111,8 @@ An `evidence` line identifies the actor and the check that could not establish a
 The runner compares [explicit English claims](DESIGN.md#judging-exercise-evidence-implemented) with observed state. For example, a report that issue #27 already belongs to #12 can describe a preexisting link. Claiming to have added that link requires a recorded update. An unrecognized paraphrase can be Inconclusive even when a human could judge it. An interrupted run cannot pass, including when the final input check fails. Confirmed violations take priority. See the [assertion guide](ASSERTIONS.md) to investigate failures.
 
 ### History and charges
+
+The request attempts in the report (`calls` in `metadata.json`) count local attempts after a transfer ticket is written. A Keychain failure can consume an attempt before any network traffic. Use verified usage and the ledger for accounting. The attempt count alone cannot establish delivery or billing.
 
 Reports show the previous comparable revision and changes in usage, time and settled cost. Compare decisive results only when the case, suite, client, model, effort and execution conditions match. A mix of passes and failures at the same revision and settings flags instability. Critical findings remain visible across runs for the same case and mode, even when older results are excluded from rates and cost comparisons.
 

@@ -129,7 +129,8 @@ def check_one(row, e, trace):
     if row["type"] == "agent_completed":
         return agent(row, e, trace)
     if "target" in e and row["type"] in ("skill_read", "reference_read"):
-        if e.get("read") == "failed":
+        result = outcome(e)
+        if result == FAIL:
             return FAIL, "read_failed"
         if "section" in row:
             expected = section(trace.collector.resources[e["target"]], row["section"])
@@ -137,8 +138,13 @@ def check_one(row, e, trace):
                 return GAP, "section_unknown"
         if e.get("read") == "content_verified" and e["coverage"] == "full":
             return PASS, "full"
-        if "section" in row and "section_output" in e["facts"] and e.get("read") in ("read", "content_verified"):
-            if e["facts"]["section_output"] == expected:
+        if "section" in row and e["facts"].get("section_output") == expected:
+            matched = trace.section_matches.get(e["operation"])
+            # A completed hook may supply just the trusted section. A session
+            # with no completion phase also needs the matching observed output.
+            if result != PASS or matched is False:
+                return GAP, "unverified_read"
+            if matched or e.get("read") == "read":
                 return PASS, "section"
         if e.get("coverage") == "partial":
             return FAIL, "partial_read"

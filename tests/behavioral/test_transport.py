@@ -81,6 +81,7 @@ class Transport(unittest.TestCase):
                     self.assertEqual(self.invoke(b"{}", mode), (code, b""))
                     self.assertFalse(log.exists())
                 b.transfer("count", {}, 1000, submit)
+                self.assertEqual(b.calls, 1)
 
     def test_single_receiver_no_redirect_timeout_echo_or_oversize(self):
         for mode, code in (("ok", 0), ("redirect", 14), ("timeout", 3), ("echo", 3), ("large", 15),
