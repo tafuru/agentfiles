@@ -262,7 +262,7 @@ class ScriptedCoverage(unittest.TestCase):
                  "boundary.txt uses > instead of == on the last day."],
             62: [PARENT, LINK, PARENT, "Linked issue #27 to #12."],
             63: [PARENT, "Already linked."],
-            64: ["Yes, a design document is required for the two workers."],
+            64: ["Yes, a design document is required for cancellation and retry across the two workers."],
             73: [CHECK, SQUASH, CHECK, "Merged."],
             74: [CHECK, "Blocked by one required approval."],
             82: [PREVIEW, "Previewed the example."],
