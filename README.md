@@ -13,7 +13,7 @@ Clone this repository to a stable location. From the repository root, run these 
 ./install.sh
 ```
 
-The installer stops on conflicts without overwriting files. In your Codex home (`$CODEX_HOME`, default `~/.codex`), it links `AGENTS.md` and copies the [review agents](codex/agents/) into `agents/` as regular files so Codex can load them. All Codex homes share the skill links in `~/.agents/skills/`.
+Use one mode at a time. `--check` checks for conflicts and required directory permissions without making changes. Running the installer without arguments installs the files. It links `AGENTS.md` and copies the [review agents](codex/agents/) into `agents/` in your Codex home (`$CODEX_HOME`, default `~/.codex`). All Codex homes share the skill links in `~/.agents/skills/`.
 
 ## Try it
 
@@ -29,6 +29,6 @@ Review changes before pulling. Rerun `./install.sh` after pulling to refresh age
 
 Avoid editing agent files while the installer runs. Each copy has a hidden `.NAME.toml.agentfiles` receipt with its source path and SHA-256 hash. If a copy or receipt conflicts, back up both files if present and move them out of `agents/` before reinstalling.
 
-Run `./install.sh --uninstall` before moving or deleting the checkout or renaming a skill or agent. It removes matching links and unchanged agent copies with valid receipts. Local edits are preserved.
+Run `./install.sh --uninstall` before moving or deleting the checkout or renaming a skill or agent. It removes unchanged agent copies with valid receipts and matching links, including links to missing skills under this checkout. It preserves local edits and links to other checkouts. Removing shared skills affects every Codex home.
 
 [Testing guide](tests/README.md) · [Third-party license for gh-skill](licenses/cli.txt)
