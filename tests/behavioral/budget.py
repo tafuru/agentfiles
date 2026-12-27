@@ -127,6 +127,11 @@ def month(offset=0):
     return datetime.fromtimestamp(time.time() + offset, timezone.utc).strftime("%Y-%m")
 
 
+def fits_month(period, seconds):
+    """Keep the whole case and its cleanup margin inside one UTC ledger."""
+    return period == month(seconds + 60)
+
+
 def preview(policy, plan, nonce=None):
     nonce = nonce or f"{int(time.time())}.{secrets.token_hex(12)}"
     return nonce + "." + digest(encode([nonce, asdict(policy), plan, RATES[policy.model]]))
@@ -217,7 +222,7 @@ class Budget:
         check(issued <= start < self.expiry)
         self.period = month()
         check(datetime.fromtimestamp(int(self.code[:10]), timezone.utc).strftime("%Y-%m") == self.period)
-        check(self.period == month(p.seconds + 60))
+        check(fits_month(self.period, p.seconds))
         ensure(self.root)
         ensure(self.usage)
         self.lock = os.open(self.usage / "lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)

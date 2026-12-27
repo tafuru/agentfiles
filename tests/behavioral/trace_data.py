@@ -139,6 +139,8 @@ class Trace:
 
     def prepare(self):
         self.rows = self.events()
+        sections = {op: f["section_output"] for op, f in self.facts.items() if "section_output" in f}
+        self.section_matches = self.collector.compare_outputs(sections)
         self.lifecycle = {}
         for e in self.rows:
             for child in {item["child"] for item in e["evidence"] if "child" in item}:

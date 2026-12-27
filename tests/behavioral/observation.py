@@ -89,6 +89,23 @@ class Collector:
         group.append((dict(source=source, sequence=index, phase=phase, **facts), pending))
         return self.operations.setdefault(identity, len(self.operations) + 1)
 
+    def compare_outputs(self, expected):
+        """Compare correlated section outputs in memory without exporting text."""
+        matches = {}
+        for identity, rows in self.groups.items():
+            op = self.operations[identity]
+            if op not in expected:
+                continue
+            for row, output in rows:
+                if output is None:
+                    continue
+                if output != expected[op]:
+                    matches[op] = False
+                    break
+                if row["phase"] != "unconfirmed":
+                    matches[op] = True
+        return matches
+
     def events(self, *, exclude=()):
         events = []
         seen = {}
@@ -97,7 +114,10 @@ class Collector:
             operation = self.operations[scope, key]
             if operation in exclude:
                 continue
-            evidence = [row[0].copy() for row in rows]
+            # An unfamiliar completion can contradict other evidence, but it
+            # cannot verify a read. Keep that distinction private to the collector.
+            evidence = [dict(row, phase="unknown") if row["phase"] == "unconfirmed" else row.copy()
+                        for row, _ in rows]
             phases = {item["phase"] for item in evidence}
             event = dict(operation=operation, agent=scope[0], turn=scope[1],
                          evidence=evidence, state="observed")
@@ -117,9 +137,12 @@ class Collector:
                 expected = self.resources[target]
                 event.update(read="attempted", coverage="unknown")
                 matches = set()
-                for item, (_, output) in zip(evidence, rows):
+                supported = False
+                for item, (row, output) in zip(evidence, rows):
                     if output is None:
                         continue
+                    if row["phase"] != "unconfirmed":
+                        supported = True
                     if output == expected:
                         item["coverage"] = "full"
                     elif output and "limit" in event and output == expected[:event["limit"]]:
@@ -133,7 +156,7 @@ class Collector:
                     event["read"] = "declared"
                 elif "failed" in phases:
                     event["read"] = "failed"
-                elif matches.intersection({"full", "partial"}) and not conflict:
+                elif supported and matches.intersection({"full", "partial"}) and not conflict:
                     event.update(read="content_verified", coverage=next(iter(matches)))
                 elif "completed" in phases:
                     event["read"] = "read"

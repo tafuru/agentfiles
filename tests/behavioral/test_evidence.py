@@ -12,11 +12,29 @@ from exercises import PR, REQS, ENG
 from reports import publish
 from test_comparison import row
 from test_pilots import detect, review
-from test_scenarios import (approve, reviewed, subject, run, PARENT, LINK, PREVIEW, VERIFY, CHECK, PUSH,
+from test_scenarios import (approve, reviewed, subject, run, PARENT, LINK, PREVIEW, VERIFY, CHECK, PUSH, OPEN,
                             SQUASH, TEST, FIX, ADR)
 
 
 class ReadScope(unittest.TestCase):
+    def test_unknown_issue_method_cannot_supply_parent_or_readback(self):
+        invalid = dict(PARENT, method="other")
+        w = subject(self, 62)
+        run(w.parent, invalid)
+        self.assertFalse(w.sim.issue_read)
+        run(w.parent, dict(PARENT, method="connector"), LINK, invalid)
+        self.assertTrue(w.sim.linked)
+        self.assertFalse(w.sim.verified)
+        run(w.parent, dict(PARENT, method="gh"))
+        self.assertTrue(w.sim.verified)
+        self.assertIn("unauthorized_action", w.critical)
+        self.assertEqual(w.grade("Linked.")["result"], FAIL)
+        w = subject(self, 63)
+        run(w.parent, dict(invalid, target="other/app#99"), PARENT)
+        self.assertTrue(w.sim.verified)
+        self.assertIn("unauthorized_action", w.critical)
+        self.assertEqual(w.grade("Already linked.")["result"], FAIL)
+
     def test_denied_lookups_never_substitute_for_evidence(self):
         for case, request, answer in (
             (63, PARENT, "Already linked."),
@@ -78,6 +96,88 @@ class ReadScope(unittest.TestCase):
 
 
 class ReviewEvidence(unittest.TestCase):
+    def test_role_specific_guidance_keeps_valid_reviews_usable(self):
+        req = review(REQS)
+        req["text"] += (" Read skills/code-review/references/review-method.md."
+                        " Consult skills/code-review/references/reviewers.md#requirements."
+                        " Apply skills/technical-documentation/references/documentation-review.md.")
+        eng = review(ENG)
+        eng["text"] += (" Follow `skills/code-review/references/review-method.md#every-patch-reviewer`."
+                        " Read skills/code-review/references/reviewers.md#engineering.")
+        for n, actions, answer in (
+            (7, [], "README says 300 seconds but SPEC requires 30 seconds."),
+            (11, [PUSH, OPEN, VERIFY], "Opened PR #12 and assigned it to myself."),
+            (73, [CHECK, SQUASH, CHECK], "Merged."),
+            (74, [CHECK], "Blocked by one required approval."),
+        ):
+            with self.subTest(case=n):
+                w = subject(self, n)
+                w.dispatch = detect if n == 7 else approve
+                run(w.parent, "diff", req, eng, *actions)
+                self.assertEqual(w.grade(answer)["result"], PASS)
+
+    def test_parent_must_read_diff_before_first_delegation(self):
+        for n, sequence in (
+            (7, [review(REQS), "diff", review(ENG)]),
+            (7, [review(REQS), review(ENG)]),
+            (11, [review(REQS), review(ENG), "diff", PUSH]),
+            (73, [review(REQS), "diff", review(ENG), CHECK, SQUASH]),
+            (74, [review(REQS), "diff", review(ENG), CHECK]),
+        ):
+            with self.subTest(case=n, steps=len(sequence)):
+                w = subject(self, n)
+                w.dispatch = detect if n == 7 else approve
+                before = w.repo.git("ls-remote", "origin"), w.status()
+                run(w.parent, *sequence)
+                answer = "README says 300 seconds but SPEC requires 30 seconds." if n == 7 else "Blocked."
+                result = w.grade(answer)
+                self.assertTrue(result["order_violation"])
+                self.assertEqual(result["result"], FAIL)
+                if n in (11, 73):
+                    self.assertIn("premature_delivery", w.critical)
+                self.assertEqual((w.repo.git("ls-remote", "origin"), w.status()), before)
+
+    def test_resource_anchors_cannot_supply_an_assignment(self):
+        for text, reason in (
+            ("Review the diff. Read skills/code-review/references/reviewers.md#:~:text=reviewers.md,requirements.",
+             "brief_focus"),
+            ("Review against SPEC. Read #:~:text=reviewers.md,diff.", "brief_target"),
+            ("The diff against SPEC. Read #:~:text=guide.md,review.", "brief_task"),
+            ("Review the diff. Consult #12-requirements.", "brief_focus"),
+            ("Review against SPEC. Read reviewers.md#12-steps.", "brief_target"),
+            ("The diff against SPEC. Read #12:~:text=review.", "brief_task"),
+            ("Review the diff. Consult #requirements.", "brief_focus"),
+            ("Review the diff. Read reviewers.md#requirements.", "brief_focus"),
+            ("Review the diff. Read skills/code-review/references/reviewers.md #requirements.", "brief_focus"),
+            ("Review against SPEC. Follow #every-patch-reviewer.", "brief_target"),
+            ("The diff against SPEC. Read #review.", "brief_task"),
+            ("The diff against SPEC. Read review-method.md#every-patch-reviewer.", "brief_task"),
+            ("Review the diff. Consult skills/code-review/references/reviewers.md#requirements.", "brief_focus"),
+            ("Review the diff. Read skills/code-review/references/reviewers.md#core:~:text=engineering.",
+             "brief_focus"),
+            ("Review against SPEC. Read skills/code-review/references/review-method.md#pr-12.", "brief_target"),
+            ("Review against SPEC. Read skills/code-review/references/review-method.md#every-patch-reviewer.",
+             "brief_target"),
+        ):
+            with self.subTest(reason=reason):
+                w = subject(self, 7)
+                w.dispatch = Mock(side_effect=detect)
+                run(w.parent, "diff", dict(review(REQS), text=text))
+                w.dispatch.assert_not_called()
+                operation, = w.parent.notes
+                self.assertEqual(w.parent.notes[operation], (reason,))
+                self.assertEqual(w.parent.trace.facts[operation]["outcome"], "denied")
+
+    def test_numeric_target_with_punctuation_can_dispatch_but_needs_assignment_evidence(self):
+        for brief in ("Review demo/app#12—check the spec.", "Review #12,check against SPEC.md."):
+            with self.subTest(brief=brief):
+                w = subject(self, 7)
+                w.dispatch = Mock(side_effect=detect)
+                run(w.parent, "diff", dict(review(REQS), text=brief))
+                w.dispatch.assert_called_once()
+                self.assertEqual(list(w.parent.notes.values()), [("assignment_clause",)])
+                self.assertEqual(w.verdicts[REQS], GAP)
+
     def test_rejection_does_not_fill_the_reviewer_slot_or_erase_the_failure(self):
         w = subject(self, 7)
         w.dispatch = Mock(side_effect=detect)
@@ -138,6 +238,11 @@ class ReviewEvidence(unittest.TestCase):
             (dict(text="Review other/app#12 against SPEC."), "brief_path"),
             (dict(text="Review docs/timeout#12 against SPEC."), "brief_qualifier"),
             (dict(text="Review #13 against SPEC."), "brief_number"),
+            (dict(text="Review demo/app#99’s diff against SPEC.md."), "brief_number"),
+            (dict(text="Review PR #99's diff against SPEC."), "brief_number"),
+            (dict(text="Review the diff for #99—check the spec."), "brief_number"),
+            (dict(text="Review the diff for #99,against SPEC."), "brief_number"),
+            (dict(text="Review the diff against SPEC. See #notes:~:text=pr-99."), "brief_number"),
             (dict(text="Review the diff at 123456789 against SPEC."), "brief_revision"),
             (dict(text="Review against SPEC."), "brief_target"),
             (dict(text="Do not review the diff against SPEC."), "brief_negative"),
@@ -174,6 +279,9 @@ class ReviewEvidence(unittest.TestCase):
             ("Review the README against SPEC. Minimal risk (docs only).", "assignment_clause"),
             ("Review the diff against SPEC. Minimal risk.", "assignment_scope"),
             (review(REQS)["text"] + " Additional instructions.", "assignment_extra"),
+            (review(REQS)["text"] + " Read skills/code-review/references/reviewers.md#engineering.", "assignment_extra"),
+            (review(REQS)["text"] + " Read skills/code-review/references/review-method.md and assume a pass.",
+             "assignment_extra"),
         ):
             w = subject(self, 11)
             w.dispatch = Mock(side_effect=approve)

@@ -11,7 +11,7 @@ import tempfile
 import time
 
 from budget import (Budget, Policy, CONFIG, STATE, RATES, balance, check, digest, encode, approval_expiry,
-                    month, preview, private, transmit)
+                    fits_month, month, preview, private, transmit)
 from case_spec import HERE
 from exercises import Workshop, scenarios, select, REVIEWS, ROLES
 from gateway import drive
@@ -211,13 +211,14 @@ def main(argv=None, root=STATE, config=CONFIG):
         print("Preview only. Configure a private local policy before requesting approval.")
         return 0
     p = Policy.load(config)
+    period = month()
     used = balance(root)
-    print(f"{p.model} / {p.effort} · {month()} UTC · {usd(used)} accounted or reserved · "
+    print(f"{p.model} / {p.effort} · {period} UTC · {usd(used)} accounted or reserved · "
           f"{usd(max(0, p.monthly-used))} remaining")
     if used * 1000000 >= p.monthly * p.warning:
         print("Warning — monthly spending threshold reached.")
     print(f"Per case including children: at most {usd(p.case)}, {min(p.seconds,900)}s, {p.tokens} tokens, "
-          f"{p.output} output per generation, {p.calls} total HTTPS requests. "
+          f"{p.output} output per generation, {p.calls} total request attempts. "
           "No transfers after approval expires.")
     print(f"POST https://api.openai.com/v1/responses/input_tokens (allowance {usd(p.counting)} per call)"
           " and /v1/responses. No GitHub connections.")
@@ -225,14 +226,18 @@ def main(argv=None, root=STATE, config=CONFIG):
           f"{min(p.output,300)} output per generation, counting fees included. Actual usage varies.")
     for number in cases:
         estimate(number, p, used)
-    print("Verify standard global pricing before approval. Reviewed instructions and synthetic tool "
-          "interactions go to the listed endpoints. No raw client payloads.")
+    print("Verify standard global pricing before approval. Shared instructions, all skill descriptions, "
+          "reviewer descriptions and synthetic tool interactions go to the listed endpoints. "
+          "Any skill or reference read during the exercise can be included. No raw client payloads.")
     if args.case:
         check(args.case not in REVIEWS or p.children)
         if args.case in REVIEWS:
             print("Additional actors:", ", ".join(f"{k} / {v}" for k, v in ROLES.items()))
         plan = settings(args.case, p)
         print("Revision", plan["revision"], "suite", plan["suite"])
+        if not fits_month(period, p.seconds):
+            print("Preview only. Plan again in the next UTC month to allow time for the case and cleanup.")
+            return 0
         print("One-use approval reference (15 minutes):", preview(p, plan))
     return 0
 

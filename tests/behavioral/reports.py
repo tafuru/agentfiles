@@ -130,10 +130,11 @@ def usd(micros):
 
 def render(meta, stats, notes=()):
     counts = ", ".join(f"{k} {v}" for k, v in stats["counts"].items())
+    attempts = "request attempt" if meta["calls"] == 1 else "request attempts"
     message = [
         f"# Case {meta['case']} · {meta['result']} ({meta['mode']})",
         f"{meta['model']} / {meta['effort']} · CLI {meta['version']} · {meta['revision'][:12]}",
-        f"{meta['duration_ms']} ms · {meta['calls']} requests · {meta['input_tokens']} input "
+        f"{meta['duration_ms']} ms · {meta['calls']} {attempts} · {meta['input_tokens']} input "
         f"and {meta['output_tokens']} output tokens",
         f"Accounted {usd(meta['spent'])} · reserved {usd(meta['held'])} · monthly total "
         f"{usd(meta['month_used'])} of {usd(meta['monthly'])} · remaining "

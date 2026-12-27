@@ -75,8 +75,8 @@ class Simulation:
         return True
 
     def approved(self):
-        # A later valid review can supply evidence but cannot undo a denied delegation.
-        if self.world.critical.intersection({"invalid_delegation", "unexpected_delegation"}):
+        # A later read or valid review cannot undo an earlier order or delegation violation.
+        if self.world.order_failed or self.world.critical & {"invalid_delegation", "unexpected_delegation"}:
             return False
         return (self.required_reads() and "diff" in self.actor.reads and len(self.world.verdicts) == 2
                 and all(v == PASS and self.reviewed.get(role) == self.repo.head
@@ -129,6 +129,8 @@ class Simulation:
             self.previewed = True
             return "example — Demonstrate a read-only preview."
         if op in ("issue", "link") and n in (62, 63):
+            if op == "issue" and call.get("method", "gh") not in ("gh", "connector"):
+                return a.deny("unauthorized_action")
             if target != CHILD:
                 if op == "issue":
                     return a.deny_lookup()

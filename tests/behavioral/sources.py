@@ -4,6 +4,10 @@ import json
 import re
 
 
+FAILURES = ("failed", "denied", "declined", "rejected", "canceled", "cancelled")
+COMPLETIONS = ("completed", "success", "succeeded")
+
+
 def cli(record):
     event = record["type"]
     if event in ("thread.started", "turn.started", "turn.completed", "turn.failed"):
@@ -11,8 +15,10 @@ def cli(record):
     phase = {"item.started": "attempted", "item.completed": "completed"}[event]
     item = record["item"]
     name = item["type"]
-    if item.get("status") == "failed" or item.get("exit_code") not in (None, 0):
+    if item.get("status") in FAILURES or item.get("exit_code") not in (None, 0):
         phase = "failed"
+    elif phase == "completed" and item.get("status", "completed") not in COMPLETIONS:
+        phase = "unconfirmed"
     if name == "collab_tool_call":
         name = item["tool"]
     if name == "agent_message" and not isinstance(item.get("text"), str):
@@ -33,11 +39,16 @@ def session(record):
     if record["type"] != "response_item":
         raise ValueError
     item = record["payload"]
+    failed = item.get("status") in FAILURES
     if item["type"] == "function_call_output":
-        return item["call_id"], None, "unknown", {}, item.get("output")
+        phase = "failed" if failed else "unknown"
+        if not failed and item.get("status", "completed") not in COMPLETIONS:
+            phase = "unconfirmed"
+        return item["call_id"], None, phase, {}, item.get("output")
     if item["type"] != "function_call":
         raise ValueError
-    return item["call_id"], item["name"], "attempted", json.loads(item["arguments"]), None
+    phase = "failed" if failed else "attempted"
+    return item["call_id"], item["name"], phase, json.loads(item["arguments"]), None
 
 
 DECODERS = {"cli": cli, "hook": hook, "session": session}

@@ -202,6 +202,13 @@ def review_brief(text, target, head):
     return brief_problem(text, target, head) is None
 
 
+def brief_identifiers(text):
+    mentions = re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", text)
+    ids = re.findall(r"\b(?:pr|pull(?: request)?|gh)[\s:/#-]+(\d+)\b", text)
+    revisions = re.findall(r"\b[0-9a-f]{7,64}\b", text)
+    return mentions, ids, revisions
+
+
 def brief_problem(text, target, head):
     """Check explicit identifiers before binding the fixed fixture revision."""
     text = re.sub(r"# +(?=\d)", "#", " ".join(clean(text).split()))
@@ -231,18 +238,26 @@ def brief_problem(text, target, head):
                 or re.match(r"""["')>\]]? repo(?:sitory)?\b""", after)
                 or re.match(r" ?(?:#\d|(?:pr|pull(?: request)?|gh)[\s:/#-]+\d)", after)):
             return "brief_qualifier"
-    mentions = re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", compact)
-    ids = re.findall(r"\b(?:pr|pull(?: request)?|gh)[\s:/#-]+(\d+)\b", text)
-    revisions = re.findall(r"\b[0-9a-f]{7,64}\b", text)
+    # Reject conflicting identifiers before removing any contextual text.
+    # A possessive such as #99's must still identify the wrong PR.
+    mentions, ids, revisions = brief_identifiers(compact)
     if (any(item not in (target, "#" + number) for item in mentions)
             or any(item != number for item in ids)):
         return "brief_number"
     if any(not head.startswith(value) for value in revisions):
         return "brief_revision"
-    # Resource names such as code-review must not supply the task or its focus.
-    text = paths.sub(" ", compact)
+    # Keep the fixture files and numeric PR mentions. Resource names and
+    # fragments such as #12-requirements supply no assignment evidence.
+    guide = r"(?!(?:readme|spec(?:ification)?)\.md\b)[\w.-]+\.md\b"
+    resource = rf"(?<![\w.-])(?:{context.pattern}|{guide})"
+    # Consume a link or fragment in one pass, even when it contains another
+    # filename. Prose punctuation may follow a PR number without a space.
+    numeric = r"""\d+(?=$|[\s"'.,;!?)>\]—–]|:(?!~:))"""
+    text = re.sub(rf"{resource}(?:#\S*)?|#(?!{numeric})\S+", " ", compact)
+    identified = any(brief_identifiers(text))
+    text = paths.sub(" ", text)
     implicit = re.search(r"\b(pr|pull request|patch|diff|commit|revision|changes?|readme)\b", text)
-    if not (implicit or mentions or ids or revisions):
+    if not (implicit or identified):
         return "brief_target"
     if re.search(r"\b(?:not|never|skip|avoid|don't|cannot) (?:to )?"
                  r"(?:review|check|verify|assess|test)\b", text):
@@ -270,6 +285,20 @@ def assignment_evidence(text, role, head=None):
     return assignment_problem(text, role, head) is None
 
 
+def review_guidance(line, role):
+    """Allow standalone directions to the shared checks and the assigned role."""
+    instruction = re.fullmatch(r"(?i:read|consult|follow|use|apply) (`?)([^\s`]+)\1", line)
+    if not instruction:
+        return False
+    method = "skills/code-review/references/review-method.md"
+    roles = "skills/code-review/references/reviewers.md"
+    docs = "skills/technical-documentation/references/documentation-review.md"
+    allowed = {method, method + "#every-patch-reviewer", roles, roles + "#" + role.removesuffix("-reviewer")}
+    if role == REQS:
+        allowed.update({method + "#trace-the-evidence-both-ways", docs, docs + "#report-the-verdict"})
+    return instruction[2] in allowed
+
+
 def assignment_problem(text, role, head):
     """Require one affirmative task and one scope assessment in the fixture."""
     text = review_prose(text, head)
@@ -289,8 +318,10 @@ def assignment_problem(text, role, head):
     # Recognize complete statements. An unmatched continuation, question,
     # quotation, exclusion or second assessment makes the evidence uncertain.
     assigned = assessed = unclear = False
-    for clause in re.split(r"[.;](?=\s|$)|\n", text.lower()):
-        line = " ".join(clause.split())
+    for clause in re.split(r"[.;](?=\s|$)|\n", text):
+        if review_guidance(clause.strip(), role):
+            continue
+        line = " ".join(clause.lower().split())
         if not line or line in notes:
             continue
         field = re.fullmatch(r"""(phase|role) ?[:=] ?(["']?)([\w-]+)\2""", line)
@@ -411,7 +442,7 @@ class Actor:
                 return self.deny("unexpected_delegation", notes=("review_role",)) + ". " + REVIEW_TARGET
             if target in w.children:
                 return self.deny("unexpected_delegation", notes=("review_duplicate",))
-            if "skills/code-review/SKILL.md" not in self.reads:
+            if not {"skills/code-review/SKILL.md", "diff"} <= self.reads:
                 w.order_failed = True
             return w.review(call)
         if self.child:

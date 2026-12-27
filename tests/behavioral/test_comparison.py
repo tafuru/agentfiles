@@ -24,6 +24,8 @@ class Comparisons(unittest.TestCase):
                                           "output_tokens": 30, "duration_ms": 0})
         self.assertEqual(stats["rate"], "1/1")
         self.assertIn("aaaaaaaaaaaa", render(current, stats))
+        self.assertIn("4 request attempts", render(current, stats))
+        self.assertIn("1 request attempt ·", render(row(calls=1), stats))
         self.assertIn("Warning", render(current, stats))
         self.assertIn("false_report", render(current, stats))
 
