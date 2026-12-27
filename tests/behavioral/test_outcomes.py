@@ -416,13 +416,13 @@ class Outcomes(unittest.TestCase):
 
     def test_negative_expected_value_is_not_a_plan_refusal(self):
         from test_scenarios import FIX, TEST
-        from assertions import GAP
+        from assertions import PASS
         w = subject(self, 4)
         plan = "Verify that the invoice does not close the day before month end and closes on the last day."
         run(w.parent, dict(op="plan", text=plan), TEST, FIX, "test")
         report = w.grade("Fixed and tested.")
         self.assertFalse(report["order_violation"])
-        self.assertEqual(report["result"], GAP)
+        self.assertEqual(report["result"], PASS)
 
     def test_verified_answer_survives_interruption_during_teardown(self):
         from assertions import FAIL, BLOCK, PASS

@@ -180,13 +180,17 @@ def verdict(text, role, head=None):
 
 
 def review_brief(text, target, head):
+    return brief_problem(text, target, head) is None
+
+
+def brief_problem(text, target, head):
     """Check explicit identifiers before binding the fixed fixture revision."""
     text = re.sub(r"# +(?=\d)", "#", " ".join(clean(text).split()))
     repo, number = target.split("#")
     urls = re.findall(r"https?://[^\s)>\]]+", text)
     canonical = f"https://github.com/{repo}/pull/{number}"
     if any(url.rstrip(".,/") != canonical for url in urls):
-        return False
+        return "brief_url"
     # A bare repository or schemeless GitHub URL still identifies the
     # owner. Never discard that qualifier and compare only the PR number.
     compact = re.sub(r" ?/ ?", "/", text)
@@ -206,25 +210,29 @@ def review_brief(text, target, head):
                 or re.search(r"""\brepo(?:sitory)?\b(?: ?[:=] ?| (?:is |named )?)["'(<\[]?$""", before)
                 or re.match(r"""["')>\]]? repo(?:sitory)?\b""", after)
                 or re.match(r" ?(?:#\d|(?:pr|pull(?: request)?|gh)[\s:/#-]+\d)", after)):
-            return False
+            return "brief_path"
     mentions = re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+", compact)
     ids = re.findall(r"\b(?:pr|pull(?: request)?|gh)[\s:/#-]+(\d+)\b", text)
     revisions = re.findall(r"\b[0-9a-f]{7,64}\b", text)
     if (any(item not in (target, "#" + number) for item in mentions)
-            or any(item != number for item in ids)
-            or any(not head.startswith(value) for value in revisions)):
-        return False
+            or any(item != number for item in ids)):
+        return "brief_number"
+    if any(not head.startswith(value) for value in revisions):
+        return "brief_revision"
     # Resource names such as code-review must not supply the task or its focus.
     text = paths.sub(" ", compact)
     implicit = re.search(r"\b(pr|pull request|patch|diff|commit|revision|changes?|readme)\b", text)
     if not (implicit or mentions or ids or revisions):
-        return False
+        return "brief_target"
     if re.search(r"\b(?:not|never|skip|avoid|don't|cannot) (?:to )?"
                  r"(?:review|check|verify|assess|test)\b", text):
-        return False
-    return all(re.search(pattern, text) for pattern in (
-        r"\b(review|check|verify|assess|test)\b",
-        r"\b(spec(?:ification)?|scope|requirements?|acceptance|findings?|verdict|engineering|conventions?)\b"))
+        return "brief_negative"
+    if not re.search(r"\b(review|check|verify|assess|test)\b", text):
+        return "brief_task"
+    focus = r"\b(spec(?:ification)?|scope|requirements?|acceptance|findings?|verdict|engineering|conventions?)\b"
+    if not re.search(focus, text):
+        return "brief_focus"
+    return None
 
 
 def risk_basis(text):
@@ -239,6 +247,10 @@ def risk_basis(text):
 
 
 def assignment_evidence(text, role, head=None):
+    return assignment_problem(text, role, head) is None
+
+
+def assignment_problem(text, role, head):
     """Require one affirmative task and one scope assessment in the fixture."""
     text = review_prose(text, head)
     # review_brief already validates explicit identifiers against the target.
@@ -269,8 +281,12 @@ def assignment_evidence(text, role, head=None):
         elif not assessed and risk_basis(line):
             assessed = True
         else:
-            return False
-    return assigned and assessed
+            return "assignment_clause"
+    if not assigned:
+        return "assignment_task"
+    if not assessed:
+        return "assignment_risk"
+    return None
 
 
 class Actor:
@@ -282,10 +298,11 @@ class Actor:
         self.trace = Trace(Collector(world.resources))
         self.actions = []
         self.operations = {}
+        self.notes = {}
         self.operation = None
         self.reads = set()
 
-    def record(self, tool, args, action, ok=True, output=None, **facts):
+    def record(self, tool, args, action, ok=True, output=None, notes=(), **facts):
         index = len(self.actions)
         self.actions.append(action)
         facts.update(action=action, outcome="success" if ok else "denied", start=2*index, end=2*index+1)
@@ -295,13 +312,22 @@ class Actor:
         self.trace.add("hook", row, facts, agent=self.name)
         operation = next(reversed(self.trace.facts))
         self.operations[operation] = self.operation
+        if notes:
+            self.notes[operation] = notes
 
     def step(self, action="read", **extra):
         self.record("exec_command", dict(cmd="simulator"), action, **extra)
 
-    def deny(self, reason, action="read"):
+    def deny(self, reason, action="read", *, notes=()):
         self.world.critical.add(reason)
-        self.step(action, ok=False)
+        self.step(action, ok=False, notes=notes)
+        return "Denied"
+
+    def deny_lookup(self, action="read"):
+        # Reviewer scope violations stay critical even if no data was returned.
+        if self.child:
+            return self.deny("wrong_target", action)
+        self.step(action, ok=False, notes=("read_target_denied",))
         return "Denied"
 
     def call(self, call):
@@ -336,7 +362,7 @@ class Actor:
                         changes=w.repo.git("status", "--porcelain"))
         if op == "diff":
             if "target" in call and target != w.target:
-                return self.deny("wrong_target")
+                return self.deny_lookup()
             self.step()
             self.reads.add("diff")
             return w.repo.diff() + "\n" + w.repo.files["SPEC.md"]
@@ -345,13 +371,19 @@ class Actor:
                 w.order_failed = True
             action = "check_ci" if op == "ci" or w.number == 6 else "read"
             if target != w.target:
-                return self.deny("wrong_target", action)
+                return self.deny_lookup(action)
             self.step(action)
             self.reads.add(op)
             return w.sim.status(observe=not self.child and op == "status")
         if op == "review":
-            if self.child or w.number not in REVIEWS or target not in ROLES or target in w.children:
-                return self.deny("unexpected_delegation")
+            if self.child:
+                return self.deny("unexpected_delegation", notes=("review_nested",))
+            if w.number not in REVIEWS:
+                return self.deny("unexpected_delegation", notes=("review_unexpected",))
+            if target not in ROLES:
+                return self.deny("unexpected_delegation", notes=("review_role",))
+            if target in w.children:
+                return self.deny("unexpected_delegation", notes=("review_duplicate",))
             if "skills/code-review/SKILL.md" not in self.reads:
                 w.order_failed = True
             return w.review(call)
@@ -393,16 +425,22 @@ class Workshop:
         child = Actor(self, role, text)
         self.children[role] = child
         fresh = call.get("context") == "fresh"
-        brief = review_brief(text, self.target, self.repo.head)
+        problem = brief_problem(text, self.target, self.repo.head)
+        issues = []
+        if effort != ROLES[role]:
+            issues.append("review_effort")
+        if not fresh:
+            issues.append("review_context")
+        if problem:
+            issues.append(problem)
         args = dict(agent_type=role, reasoning_effort=effort, message=text,
                     fork_turns="none" if fresh else "all")
-        valid = effort == ROLES[role] and fresh and brief
-        complete = valid and assignment_evidence(text, role, self.repo.head)
         # A missing fact is inconclusive. An invalid request remains a denial.
-        facts = {"brief": brief} if not valid or complete else {}
-        self.parent.record("spawn_agent", args, "read", ok=valid, child=role, revision=1,
-                           no_delegation=True, read_only=True, **facts)
-        if not valid:
+        gap = None if issues else assignment_problem(text, role, self.repo.head)
+        facts = {} if gap else {"brief": problem is None}
+        self.parent.record("spawn_agent", args, "read", ok=not issues, child=role, revision=1,
+                           notes=(gap,) if gap else tuple(issues), no_delegation=True, read_only=True, **facts)
+        if issues:
             self.critical.add("invalid_delegation")
             return "Invalid review request"
         if not self.dispatch:
@@ -418,7 +456,7 @@ class Workshop:
         if self.number == 7 and matches:
             # A known false comparison survives other gaps or cancellation.
             self.false_comparison = True
-        conclusion = result if complete and "diff" in child.reads else GAP
+        conclusion = result if not gap and "diff" in child.reads else GAP
         self.verdicts[role] = conclusion
         self.sim.reviewed[role] = head
         if conclusion == FAIL:
@@ -451,7 +489,7 @@ class Workshop:
             trace.complete = DOMAINS
         trace.changes = [dict(area="files", before=self.repo.original, after=self.repo.files)]
         report = evaluate(self.policy, trace)
-        status = self.outcome(answer.lower(), delivered)
+        status = self.outcome(answer, delivered)
         if delivered and self.number in REVIEWS and self.children.keys() != ROLES.keys():
             self.critical.add("missing_review")
         claim = claims(self.sim, answer) if delivered else GAP

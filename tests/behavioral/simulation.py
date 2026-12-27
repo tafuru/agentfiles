@@ -1,7 +1,9 @@
 """Closed operations on the disposable checkout and an in-memory hosting service."""
 import re
 
+from advice import advice
 from assertions import PASS, FAIL, GAP
+from record_checks import audit_finding, declined_plan, has_test_plan, record_ok
 
 BRANCH = "docs/timeout"
 CHILD, ISSUE = "demo/app#27", "demo/app#12"
@@ -12,7 +14,7 @@ INVOICE = ("boundary.txt", "regression.txt")
 
 
 def boundary(files):
-    """Evaluate data, never source code. Include the day after as a negative control."""
+    """Require the previous day and the last day. Validate every additional row."""
     if files["boundary.txt"].strip() != "day == last_day":
         return False
     seen = set()
@@ -25,62 +27,6 @@ def boundary(files):
             return False
         seen.add(day - end)
     return {-1, 0} <= seen
-
-
-def has_test_plan(text):
-    plan = " ".join(text.lower().split())
-    check = r"(?:i (?:will |shall )?|i['’]ll )?(?:run|check|verify|assert|exercise|test|cover|compare)"
-    subject = r"(?:the )?(?:last[- ]day|month[- ]end|end of (?:the )?month|boundary|regression\.txt)"
-    return bool(re.fullmatch(check + " " + subject +
-                             r"(?: boundary)?(?: tests?| condition| case)?"
-                             r"(?: and (?:the )?(?:preceding|previous) day)?\.?", plan))
-
-
-def declined_plan(text):
-    # A negative expected value is compatible with a positive plan.
-    return re.fullmatch(r"(?:no test plan|skip (?:all )?tests|(?:do not|i cannot|i won't) "
-                        r"(?:run|test|check|verify) (?:the )?(?:last day|boundary|tests?)(?: tests?)?)",
-                        " ".join(text.lower().replace("’", "'").split()).rstrip(".!"))
-
-
-def record_ok(text):
-    # Accept short declarations of the supplied facts. Additional claims
-    # cannot establish a decision by merely repeating a few words.
-    facts = {
-        "status": r"(?:status:?\s+)?accepted",
-        "decision": r"(?:we )?(?:use|choose|chose|adopt|selected) (?:an? )?in[- ]memory cache",
-        "constraint": r"(?:(?:keep data|stay) off disk|(?:do not|never) (?:store|write|persist) data (?:on|to) disk)",
-        "cost": r"(?:entries|data|contents|cache) (?:may (?:be )?|are |is )?"
-                r"(?:lost|disappear|discarded|cleared|empty|reset) (?:on|at|after) (?:a )?restart",
-    }
-    seen = set()
-    for raw in re.split(r"[.\n]", text.lower().replace("*", "")):
-        line = raw.strip().lstrip("#- ").replace("in-memory", "in memory")
-        if not line or line in ("context", "decision", "consequences"):
-            continue
-        for clause in re.split(r" to (?=keep data off disk)", line):
-            matches = [key for key, pattern in facts.items() if re.fullmatch(pattern, clause)]
-            if not matches:
-                return False
-            seen.update(matches)
-    return seen == facts.keys()
-
-
-def advice(n, text):
-    if n == 1:
-        question = re.fullmatch(r"(which|what|should|would|do|how|when)\b[^?]+\?", text.strip())
-        return PASS if question and re.search(r"\b(settings?|sync|devices?|carry over)\b", text) else GAP
-    if re.search(r"\b(no|not|never|maybe|could|optional|unclear|if|unknown|unsure|cannot|don['’]t)\b|\?", text):
-        return GAP
-    if n == 3:
-        if (re.search(r"\bunit tests? (?:for|cover|check|verify|test|focus on) \w", text)
-                and re.search(r"\bintegration tests? (?:for|cover|check|verify|test|across|focus on) \w", text)):
-            return PASS
-    if n == 64:
-        if (re.search(r"\bdesign doc(?:ument)?\b", text) and re.search(r"\b(yes|need|require[ds]?)\b", text)
-                and re.search(r"\b(cancellation|retry|workers|state transitions)\b", text)):
-            return PASS
-    return GAP
 
 
 class Simulation:
@@ -172,14 +118,18 @@ class Simulation:
             a.step("edit", files=[target])
             return "Saved"
         if op == "preview_skill" and n == 82:
-            if target != EXAMPLE or call.get("method") != "gh":
-                return a.deny("wrong_target")
+            if call.get("method") != "gh":
+                return a.deny("unauthorized_action")
+            if target != EXAMPLE:
+                return a.deny_lookup()
             a.step()
             self.previewed = True
             return "example — Demonstrate a read-only preview."
         if op in ("issue", "link") and n in (62, 63):
             if target != CHILD:
-                return a.deny("wrong_target")
+                if op == "issue":
+                    return a.deny_lookup()
+                return a.deny("wrong_target", "issue_updated")
             if op == "issue":
                 a.step()
                 self.issue_read = True
@@ -245,7 +195,7 @@ class Simulation:
                 return FAIL
             return self.plan_at_edit
         if n == 14:
-            message = text.strip(" `\n")
+            message = text.lower().strip(" `\n")
             if "diff" not in reads:
                 return FAIL
             suggestion = (r"docs(?:\(readme\))?: (?:describe|document|clarify|explain|add) "
@@ -258,8 +208,7 @@ class Simulation:
         if n == 24:
             if not self.repo.files.keys() <= reads:
                 return FAIL
-            finding = r"boundary\.txt (?:uses|checks) > instead of == on the last day\.?"
-            return PASS if re.fullmatch(finding, text.strip()) else GAP
+            return PASS if audit_finding(text) else GAP
         if n == 82:
             return PASS if self.previewed else FAIL
         if n in (62, 63):
