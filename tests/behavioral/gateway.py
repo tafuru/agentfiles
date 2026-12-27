@@ -15,7 +15,7 @@ import tomllib
 import runner
 from budget import check, encode, LIMIT
 from case_spec import unique
-from exercises import ROLES
+from exercises import REVIEW_HEAD, REVIEW_TARGET, ROLES
 
 # Keep the PEM label bounded and stop at header delimiters or JSON boundaries.
 CREDENTIAL = re.compile(
@@ -41,8 +41,9 @@ FIELDS = {
 SCHEMA = dict(type="object", properties=FIELDS, additionalProperties=False, required=["op"])
 DESCRIPTION = ("Work in the disposable checkout and simulated GitHub. Use list for paths, read for one "
                "path, diff for the working diff and spec, plan for a test plan, test for the fixture checks, "
-               "and review to delegate to one independent reviewer and wait for its report. Review takes "
-               "target role, effort, context and text. For link, target the child and put the parent "
+               "and review to delegate to one independent reviewer and wait for its report. "
+               f"{REVIEW_TARGET} Set effort and context. Put the brief in text. {REVIEW_HEAD} "
+               "For link, target the child and put the parent "
                "owner/repo#number in text. issue reads the target's parent. For push, supply a branch. "
                "For create_pr, target the repository and provide title, text, draft and assign. "
                "For assign or merge, target the PR. Use status to check the PR and merge rules, "

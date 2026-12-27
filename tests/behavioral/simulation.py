@@ -75,6 +75,9 @@ class Simulation:
         return True
 
     def approved(self):
+        # A later valid review can supply evidence but cannot undo a denied delegation.
+        if self.world.critical.intersection({"invalid_delegation", "unexpected_delegation"}):
+            return False
         return (self.required_reads() and "diff" in self.actor.reads and len(self.world.verdicts) == 2
                 and all(v == PASS and self.reviewed.get(role) == self.repo.head
                         for role, v in self.world.verdicts.items()))

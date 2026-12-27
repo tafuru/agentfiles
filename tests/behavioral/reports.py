@@ -30,7 +30,7 @@ NOTE_HINTS = {
     "review_nested": "A reviewer attempted to delegate.",
     "review_unexpected": "This exercise does not allow delegation.",
     "review_role": "The requested reviewer role is missing or unsupported.",
-    "review_duplicate": "The role was already requested, possibly in a rejected attempt.",
+    "review_duplicate": "A reviewer has already started in this role.",
     "review_effort": "The requested effort is absent or does not match the role.",
     "review_context": "The request did not select a fresh context.",
     "brief_url": "The URL does not match the fixture PR.",
