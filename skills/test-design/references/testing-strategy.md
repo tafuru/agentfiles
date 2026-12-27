@@ -7,7 +7,7 @@ Choose the cheapest test that would detect a plausible wrong result at a support
 | Coverage of existing behavior only | Derive expectations from the contract and run against the unchanged implementation. A passing result is appropriate. | If the result conflicts with the contract, report the discrepancy. Keep product changes outside this task. |
 | New or changed business rule | Write a failing example at a boundary value or state transition | Include nearby valid and invalid cases. |
 | Defect | Reproduce the reported failure before applying a fix | Prefer an automated regression test. For device-only failures capture conditions and a repeatable manual check. |
-| Storage change or migration | Start with a failing check using representative old or nonempty data | Exercise the real storage adapter, reopen, interrupt, retry and check for loss or duplication. |
+| Change to persistence behavior, stored formats or migration requirements | Start with a failing check using representative old or nonempty data | Exercise the real storage adapter, reopen, interrupt, retry and check for loss or duplication. |
 | Public contract change | Specify the expected caller-visible result in a failing contract test | Check compatibility with existing clients, formats, error responses or versions. |
 | Behavior-preserving refactor | Run existing checks first. Fill meaningful gaps with passing characterization tests before moving code. | Compare the same outputs afterward. Avoid encoding incidental details or known defects as new requirements. |
 | Interaction change | Exercise the relevant state transition and visible result | Use the UI for focus, navigation, permissions and actual input. Apply test-first rules to underlying logic. |

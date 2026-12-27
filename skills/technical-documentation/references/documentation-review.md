@@ -13,7 +13,7 @@ Evaluate the exact change under review. Start from changed behavior, decisions a
 
 Include affected pages outside the diff. Trace the specification to tests and behavior, then check ownership, interfaces, data flow and recovery against the [design and its status](architecture-and-design.md). Verify architectural boundaries, ADR coverage and any cited research claims. Check material departures for independent re-review and renewed agreement where necessary. Investigate discrepancies before changing either side.
 
-Keep partial delivery Accepted with explicit limits. Require Implemented and an accurate current description once the entire design is delivered and verified. Hold PR creation and resubmission for missing required updates, material contradictions or missing material evidence. Report unrelated findings separately.
+Keep partial delivery Accepted with explicit limits. Require Implemented and an accurate current description once the entire design is delivered and verified. Hold PR creation and resubmission for missing required updates, material contradictions or missing material evidence. If the only gap is [PR-only evidence](../../github-workflow/references/pull-request-management.md#collect-pr-only-evidence-on-a-draft), apply that procedure and keep the gate Unverified until reassessed. Report unrelated findings separately.
 
 ## Report the verdict
 

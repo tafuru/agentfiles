@@ -26,7 +26,7 @@ Report the patch verdict for the fixed revision separately from individual findi
 - **Unverified** when a required review, decision or material evidence is missing and no blocker is established.
 - **Pass** only after reconciling coverage, confirming all required reviews and current evidence including documentation, and resolving every Must Fix and Must Verify. State residual risks. Optional improvements can remain.
 
-Both Blocked and Unverified hold delivery. Preserve all independent GitHub checks and authorization requirements.
+Both Blocked and Unverified hold delivery. An Unverified result caused solely by missing [PR-only evidence](../../github-workflow/references/pull-request-management.md#collect-pr-only-evidence-on-a-draft) can permit the limited publication described there. Preserve all independent GitHub checks and authorization requirements.
 
 ## Recheck by impact
 
