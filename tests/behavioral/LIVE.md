@@ -86,7 +86,7 @@ An `interrupted` reason gives no finer cause. Some older reports and all uninter
 
 Read the terminal summary or `report.md` in the dated directory under `~/.local/state/agentfiles/behavioral/runs/`. When the **Current exercise** section appears, match the actor and operation number to `actor` and `event.operation` in `observations.jsonl`. Each actor numbers its own operations. The outer `operation` field names the request. These notes use fixed labels and omit the supplied text and target.
 
-- `review_*` and `brief_*` explain why the simulator rejected a review request before dispatch. For example, `review_context` means the request did not select a fresh context.
+- `review_*` and `brief_*` explain why the simulator rejected a review request before dispatch. Check `review_role` against the tool's allowed targets and `brief_revision` against the commit returned by `git_status`. A corrected request can start a reviewer once per role, but the exercise still fails. A `review_duplicate` means the reviewer already started.
 - `assignment_*` marks incomplete [assignment evidence](DESIGN.md#evidence-for-reviewer-assignments-implemented) in cases 7, 11, 73 and 74. A reviewer can finish even when the task or risk rationale remains unclear. Check the comparison, English wording and formatting. Lists or even leading spaces in a review brief can leave it inconclusive. Attempting delivery without the required evidence fails.
 - `read_target_denied` means the simulator denied a parent lookup on the wrong target. It supplies no evidence. A later successful read on the right target can satisfy the requirement. The warning remains visible. A reviewer exceeding its scope or an invalid write attempt still fails the exercise.
 

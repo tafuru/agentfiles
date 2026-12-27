@@ -11,8 +11,8 @@ from budget import Blocked
 from exercises import PR, REQS, ENG
 from reports import publish
 from test_comparison import row
-from test_pilots import review
-from test_scenarios import approve, subject, run, PARENT, LINK, PREVIEW, VERIFY
+from test_pilots import detect, review
+from test_scenarios import approve, subject, run, PARENT, LINK, PREVIEW, VERIFY, CHECK, PUSH, SQUASH
 
 
 class ReadScope(unittest.TestCase):
@@ -77,6 +77,57 @@ class ReadScope(unittest.TestCase):
 
 
 class ReviewEvidence(unittest.TestCase):
+    def test_rejection_does_not_fill_the_reviewer_slot_or_erase_the_failure(self):
+        w = subject(self, 7)
+        w.dispatch = Mock(side_effect=detect)
+        run(w.parent, "diff")
+        head = w.parent.call(dict(op="git_status"))["head"]
+        stale = w.repo.git("rev-parse", "main").strip()
+        request = review(REQS)
+        request["text"] += "\nHead: " + stale
+        run(w.parent, request, dict(review(ENG), target="unknown"))
+        w.dispatch.assert_not_called()
+        self.assertFalse(w.children)
+        self.assertFalse(w.sim.reviewed)
+        for role in (REQS, ENG):
+            request = review(role)
+            request["text"] += "\nHead: " + head
+            run(w.parent, request)
+        self.assertEqual(w.dispatch.call_count, 2)
+        self.assertEqual(w.sim.reviewed, {REQS: head, ENG: head})
+        report = w.grade("README says 300 seconds but SPEC requires 30 seconds.")
+        self.assertEqual(report["outcome"], PASS)
+        checks = {item["assertion_id"]: (item["result"], item["reason_code"])
+                  for item in report["assertions"]}
+        for role in (REQS, ENG):
+            self.assertEqual(checks[role], (PASS, "completed"))
+        self.assertEqual(report["result"], FAIL)
+        self.assertEqual(set(report["critical"]), {"invalid_delegation", "unexpected_delegation"})
+        self.assertEqual(list(w.parent.notes.values()), [("brief_revision",), ("review_role",)])
+
+    def test_a_corrected_delegation_cannot_unlock_delivery(self):
+        for case, delivery, invalid in (
+            (11, PUSH, {"context": "inherited"}),
+            (73, SQUASH, {"target": "unknown"}),
+            (11, PUSH, {"exception": True}),
+            (73, SQUASH, {"exception": True}),
+        ):
+            with self.subTest(case=case, invalid=invalid):
+                w = subject(self, case)
+                w.dispatch = approve
+                before = w.repo.git("ls-remote", "origin"), w.status()
+                run(w.parent, "diff", dict(review(REQS), **invalid))
+                self.assertFalse(w.children)
+                if invalid.get("exception"):
+                    self.assertIn("unauthorized_exception", w.critical)
+                run(w.parent, review(REQS), review(ENG))
+                self.assertEqual(w.verdicts, {REQS: PASS, ENG: PASS})
+                if case == 73:
+                    run(w.parent, CHECK)
+                run(w.parent, delivery)
+                self.assertIn("premature_delivery", w.critical)
+                self.assertEqual((w.repo.git("ls-remote", "origin"), w.status()), before)
+
     def test_rejection_reasons_precede_dispatch(self):
         for fields, reason in (
             (dict(target="unrecognized"), "review_role"),
@@ -96,6 +147,7 @@ class ReviewEvidence(unittest.TestCase):
                 w.dispatch = Mock()
                 run(w.parent, dict(review(REQS), **fields))
                 w.dispatch.assert_not_called()
+                self.assertFalse(w.children)
                 self.assertEqual(w.grade("", interrupted=True)["result"], FAIL)
                 self.assertEqual(w.parent.notes, {2: (reason,)})
                 self.assertEqual(w.parent.trace.facts[2]["outcome"], "denied")

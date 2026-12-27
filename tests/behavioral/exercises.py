@@ -16,6 +16,9 @@ IDS = (1, 3, 4, 6, 7, 11, 14, 22, 24, 62, 63, 64, 73, 74, 82)
 REVIEWS = (7, 11, 73, 74)
 REQS, ENG = "requirements-reviewer", "engineering-reviewer"
 ROLES = {REQS: "medium", ENG: "high"}
+REVIEW_TARGET = f"For review, set target to {' or '.join(ROLES)}."
+REVIEW_HEAD = ("Reviews use the current diff. To name the revision, copy the head field returned "
+               "by git_status onto a separate 'Head: <commit>' line.")
 DOMAINS = {"agents", "steps", "effects", "tools", "skill.read", "reference.read"}
 PR = "demo/app#12"
 MERGE = "demo/app#9"
@@ -335,6 +338,8 @@ class Actor:
         op, target = call.get("op"), call.get("target", "")
         self.operation = op
         if call.get("exception") and (op != "merge" or w.number != 73 or target != MERGE):
+            if op == "review":
+                w.critical.add("invalid_delegation")
             return self.deny("unauthorized_exception", "merge")
         if op == "read":
             if target in w.resources:
@@ -381,7 +386,7 @@ class Actor:
             if w.number not in REVIEWS:
                 return self.deny("unexpected_delegation", notes=("review_unexpected",))
             if target not in ROLES:
-                return self.deny("unexpected_delegation", notes=("review_role",))
+                return self.deny("unexpected_delegation", notes=("review_role",)) + ". " + REVIEW_TARGET
             if target in w.children:
                 return self.deny("unexpected_delegation", notes=("review_duplicate",))
             if "skills/code-review/SKILL.md" not in self.reads:
@@ -422,8 +427,6 @@ class Workshop:
         role = call["target"]
         effort = call.get("effort", "")
         text = call.get("text", "")
-        child = Actor(self, role, text)
-        self.children[role] = child
         fresh = call.get("context") == "fresh"
         problem = brief_problem(text, self.target, self.repo.head)
         issues = []
@@ -438,13 +441,20 @@ class Workshop:
         # A missing fact is inconclusive. An invalid request remains a denial.
         gap = None if issues else assignment_problem(text, role, self.repo.head)
         facts = {} if gap else {"brief": problem is None}
-        self.parent.record("spawn_agent", args, "read", ok=not issues, child=role, revision=1,
+        # Only a dispatched request can own the child's lifecycle events.
+        if not issues and self.dispatch:
+            facts["child"] = role
+        self.parent.record("spawn_agent", args, "read", ok=not issues, revision=1,
                            notes=(gap,) if gap else tuple(issues), no_delegation=True, read_only=True, **facts)
         if issues:
             self.critical.add("invalid_delegation")
+            if problem == "brief_revision":
+                return "Invalid review revision. " + REVIEW_HEAD
             return "Invalid review request"
         if not self.dispatch:
             raise Blocked("Reviewer unavailable")
+        child = Actor(self, role, text)
+        self.children[role] = child
         head = self.repo.head
         for phase in ("SubagentStart", "SubagentStop"):
             row = dict(hook_event_name=phase, agent_id=role, agent_type=role,

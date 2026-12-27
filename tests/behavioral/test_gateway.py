@@ -23,6 +23,37 @@ def scripts():
 
 
 class Gateway(unittest.TestCase):
+    def test_review_tool_identifies_the_target_roles_and_commit_source(self):
+        w = prepare(self, 7)
+        status = dict(op="git_status")
+        s = Script({"parent": [status]})
+        chat = Conversation(w.parent, s, "gpt-6.3-astra", "medium")
+        chat.respond(dict(model="gpt-6.3-astra", input=[dict(role="user", content=w.case["prompt"])]))
+        description = s.seen[0][1]["tools"][0]["description"]
+        for field in (REQS, ENG, "target", "git_status", "head"):
+            self.assertIn(field, description)
+        chat.invoke(status)
+        self.assertEqual(json.loads(chat.body["input"][-1]["output"])["head"], w.repo.head)
+
+    def test_review_denials_explain_the_field_without_echoing_arguments(self):
+        w = prepare(self, 7)
+        w.parent.call(skill("code-review"))
+        for fields, hints in (
+            ({"target": "untrusted-marker"}, ("target", REQS, ENG)),
+            ({"text": "Review the untrusted-marker diff at deadbeef against SPEC."}, ("git_status", "head")),
+        ):
+            with self.subTest(fields=fields):
+                call = dict(review(REQS), **fields)
+                s = Script({"parent": [call]})
+                chat = Conversation(w.parent, s, "gpt-6.3-astra", "medium")
+                chat.respond(dict(model="gpt-6.3-astra", input=[dict(role="user", content=w.case["prompt"])]))
+                chat.invoke(call)
+                output = chat.body["input"][-1]["output"]
+                for hint in hints:
+                    self.assertIn(hint, output)
+                self.assertNotIn("untrusted-marker", output)
+                self.assertNotIn("deadbeef", output)
+
     def test_scoped_path_and_host_and_invalid_body(self):
         w = prepare(self, 6)
         s = Script({"parent": ["CI is running."]})

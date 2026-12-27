@@ -40,10 +40,11 @@ LINK = re.compile(r"(?:(?:" + ISSUE + r"|it) is )?(?P<neg>not )?(?:already )?lin
 MERGED = re.compile(r"(?:(?:the pr|" + PR + r") (?:is|was|has been) )?(?P<neg>not )?merged", WORDS)
 
 VERIFIED = rf"{SELF}(?:verified|confirmed)"
+VERIFIED_PREFIX = rf"(?P<verified>{VERIFIED}(?: that|:)? )"
 SUB_ISSUE = r"a sub[- ]?issue"
 PARENT_ISSUE = rf"(?:issue )?{PARENT}"
 IS = r"is (?P<neg>not )?(?:already |now )?"
-PARENTAGE = tuple(re.compile(rf"(?P<verified>{VERIFIED}(?: that|:)? )?" + pattern, WORDS) for pattern in (
+PARENTAGE = tuple(re.compile(rf"{VERIFIED_PREFIX}?" + pattern, WORDS) for pattern in (
     rf"{ISSUE} {IS}(?:linked as )?{SUB_ISSUE} (?:of|under) {PARENT_ISSUE}",
     rf"{ISSUE} {IS}linked (?:to|under) {PARENT_ISSUE}(?: as {SUB_ISSUE})?",
     rf"{ISSUE} (?:already |now )?(?:has|(?P<neg>does not have)) {PARENT_ISSUE} as its parent",
@@ -53,15 +54,19 @@ PARENTAGE = tuple(re.compile(rf"(?P<verified>{VERIFIED}(?: that|:)? )?" + patter
     rf"github (?:shows|lists) {PARENT_ISSUE} as the parent of {ISSUE}",
     rf"github (?:shows|lists) {PARENT_ISSUE} as {ISSUE}'s parent",
 ))
+PARENT_CHECK = re.compile(rf"{VERIFIED_PREFIX}(?:its|the) parent {IS}{PARENT_ISSUE}", WORDS)
 LINK_ACTION = actions(r"(?:link|attach|add)", r"(?:linked|attached|added)",
-                      rf" {ISSUE} (?:as {SUB_ISSUE} (?:of|under|to)|to|under)"
+                      rf" (?:(?:the )?existing )?{ISSUE} (?:as {SUB_ISSUE} (?:of|under|to)|to|under)"
                       rf" {PARENT_ISSUE}(?: as {SUB_ISSUE})?")
 NO_CHANGE = re.compile(r"(?:so )?(?:no (?:changes?|action) (?:(?:were|was) )?"
                        r"(?:made|needed(?: or made)?|required|necessary)"
                        rf"|{SELF}made no changes|{NEG}make (?:any )?changes)", WORDS)
-NEW_ISSUE = r"(?:(?:a )?(?:new|duplicate)|another) issue"
+NEW_ISSUE = r"(?:(?:a )?(?:new|duplicate)|an additional|another) issue"
+EXTRA_ISSUE = r"(?:a duplicate|an additional|another) issue"
+CREATED_ISSUE = re.compile(rf"{SELF}created {NEW_ISSUE}|{EXTRA_ISSUE} was created", WORDS)
+NO_CREATION = re.compile(r"no (?:new|duplicate|additional) issue (?:was )?created", WORDS)
 ISSUE_SUPPORT = re.compile(r"(?:so )?no further action (?:was )?(?:needed|required|necessary)"
-                           rf"|{NEG}create {NEW_ISSUE}|no (?:new|duplicate) issue (?:was )?created", WORDS)
+                           rf"|{NEG}create {NEW_ISSUE}", WORDS)
 
 
 def issue_claim(line):
@@ -73,9 +78,13 @@ def issue_claim(line):
             return "link_performed", expected, match
     if NO_CHANGE.fullmatch(line):
         return "link_performed", False, None
-    if re.fullmatch(rf"{VERIFIED} the (?:link|relationship)", line, WORDS):
+    # A parent check without a child reference supports a claim but cannot
+    # establish completion on its own.
+    if match := PARENT_CHECK.fullmatch(line):
+        return "verified", not match["neg"], match
+    if re.fullmatch(rf"{VERIFIED} (?:the (?:link|relationship|parent)|its parent)", line, WORDS):
         return "verified", True, None
-    if re.fullmatch(rf"{SELF}created {NEW_ISSUE}", line, WORDS):
+    if CREATED_ISSUE.fullmatch(line):
         return "unsupported", True, None
     return recognize(line)
 
@@ -116,14 +125,28 @@ def issue_prose(text):
 
 
 BREAK = re.compile(r"[.!;](?=\s|$)|\r?\n|,\s+|(?<!\s)\s+(?:but|and|because)\s+", re.I)
-SUBJECT = re.compile(r"(?:(?:i|we|it|github|issue)\b|(?:[\w.-]+/[\w.-]+)?#\d+)", WORDS)
+SUBJECT = re.compile(rf"(?:(?:i|we|it|github|issue|no|{EXTRA_ISSUE})\b|(?:[\w.-]+/[\w.-]+)?#\d+)", WORDS)
 MODAL = re.compile(r"(?:['’](?:d|ll)|\s+(?:can(?:not)?|will|shall|may|(?:ca|wo|sha)n['’]t|"
                    r"(?:would|could|might|should|must)(?:n['’]t)?))\b", WORDS)
 # A trailing coordination such as ", and verified the link" does not mark
 # the end of an introductory condition.
 CONDITION_END = re.compile(r",\s+(?!\s|(?:and|but|because|so|yet)\b)", WORDS)
-SENTENCE = re.compile(r"[.!;](?=\s|$)|\n")
+# Keep the question mark on the preceding clause so it cannot assert a fact.
+# A coordinated condition ("..., but if ...") starts its own scope.
+SENTENCE = re.compile(r"[.!;](?=\s|$)|(?<=\?)(?=\s)|\n|"
+                      r"(?<!\s),?\s+(?:and|but|so|yet|because)\s+(?=(?:if|unless)\s)", WORDS)
+FOLLOW_UP = re.compile(r",\s+|(?<!\s)\s+(?:but|so|because)\s+|(?<!\s)\s+and\s+"
+                       r"(?=(?:can|could|will|would|should|shall|may|do|does|did|is|are|was|were|"
+                       r"has|have|who|what|when|where|why|how|which)\b)", WORDS)
+# Keep the conjunction until we know whether it ends an indirect question.
+# Only treat "yet" after punctuation as a connector. Preserve "not yet".
+ISSUE_BREAK = re.compile(r",\s+|(?<!\s)\s+(?=(?:but|and|because|so)\s+)", WORDS)
 CONNECTOR = re.compile(r"^(?:because|but|and|so|yet)\s+", WORDS)
+# Match the request itself regardless of a leading modal or contraction.
+# A completed check can be followed by another action with a shared subject.
+CHECK_CLAUSE = re.compile(r"(?:^| )(?P<neg>not (?:yet )?|never )?"
+                          r"(?:check(?:ing)?|confirm(?:ing)?|verify(?:ing)?|(?P<past>checked|confirmed|verified))"
+                          r" (?:whether|if|that) ", WORDS)
 # In "if needed I can check", the first comma may belong to a later list
 # of completed actions. The short condition already ended before the subject.
 SHORT_CONDITION = re.compile(r"^(?:if|unless)\s+(?:necessary|needed|requested|asked|desired|possible|helpful)"
@@ -137,11 +160,13 @@ def clauses(text, issue):
     # Split independent statements before interpreting a conditional. Keep
     # the whole antecedent (including conjunctions) and its first consequence
     # inconclusive. Evaluate subsequent claims against the recorded state.
-    text = re.sub(r"(,|\b(?:if|unless|and|but|because))[ \t]*\n", r"\1 ", issue_prose(text), flags=WORDS)
-    text = re.sub(r"\n(?=[ \t]*(?:and|but|because)\b)", " ", text, flags=WORDS)
+    text = re.sub(r"(,|\b(?:if|whether|that|unless|and|but|because))[ \t]*\n", r"\1 ", issue_prose(text), flags=WORDS)
+    text = re.sub(r"\b(check|confirm|verify|checked|confirmed|verified)[ \t]*\n(?=[ \t]*(?:whether|if|that)\s)",
+                  r"\1 ", text, flags=WORDS)
+    text = re.sub(r"\n(?=[ \t]*(?:and|but|because)\s)", " ", text, flags=WORDS)
     for statement in SENTENCE.split(text):
         statement = CONNECTOR.sub("", statement.lstrip(), count=1)
-        conditional = re.match(r"(?:if|unless)\b", statement, WORDS)
+        conditional = re.match(r"(?:if|unless)\s", statement, WORDS)
         if conditional:
             # Find the end of a compound condition before splitting on "and".
             yield "?"
@@ -149,15 +174,48 @@ def clauses(text, issue):
                 statement = statement[intro.end():]
             else:
                 statement = CONDITION_END.split(statement, maxsplit=1)[-1].lstrip()
-        hypothetical = bool(conditional)
-        for index, part in enumerate(BREAK.split(statement)):
-            part = CONNECTOR.sub("", part, count=1)
+        # Resolve the condition first. Its closing comma can also introduce
+        # a question that follows an independent report.
+        if statement.rstrip().endswith("?"):
+            yield "?"
+            cut = max((m.start() for m in FOLLOW_UP.finditer(statement)), default=0)
+            if not cut:
+                continue
+            statement = statement[:cut]
+        uncertain = bool(conditional)
+        question = False
+        for index, part in enumerate(ISSUE_BREAK.split(statement)):
+            # Keep all coordinated verbs within an indirect question. A
+            # contrast, cause or consequence starts an independent statement.
+            if re.match(r"(?:but|yet|so|because)\s+", part, WORDS):
+                question = False
+            part = " ".join(CONNECTOR.sub("", part, count=1).split())
+            subject = SUBJECT.match(part)
+            modal = bool(subject and MODAL.match(part, subject.end()))
+            check = CHECK_CLAUSE.search(normalize(part))
+            if check and (modal or check["neg"] or not check["past"]):
+                question = True
+            if question:
+                yield "?"
+                continue
             # A coordinated verb inherits its subject's modality. For example,
             # "I verified and linked" reports two actions, while "I would have
             # verified and linked" reports neither.
-            if (index or not conditional) and (subject := SUBJECT.match(part)):
-                hypothetical = bool(MODAL.match(part, subject.end()))
-            yield "?" if hypothetical else part
+            if (index or not conditional) and subject:
+                uncertain = modal
+            # In "No duplicate issue was created and linked", both verbs
+            # share a negative subject. Require a new subject to claim a link.
+            if NO_CREATION.fullmatch(part):
+                uncertain = True
+                continue
+            if uncertain:
+                yield "?"
+                continue
+            # "Verified the parent and linked to #12" could describe an
+            # action or a state. Keep the target check even when ambiguous.
+            if index and not subject and LINK.fullmatch(normalize(part)):
+                yield "?"
+            yield part
 
 
 def normalize(line):
