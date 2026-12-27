@@ -484,6 +484,32 @@ class Local(unittest.TestCase):
                 self.assertEqual((report["input_tokens"], report["output_tokens"], report["calls"]), (1000, 80, 2))
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
+    def test_synthetic_completion_diagnostic_reaches_only_terminal_and_markdown(self):
+        from test_scenarios import PARENT, LINK, run
+
+        self.checkout()
+        plan = settings(62, self.policy)
+
+        def drive(workshop, *args, **kwargs):
+            run(workshop.parent, skill("github-workflow"), PARENT, LINK, PARENT)
+            return "Linked #27 to #12. private-marker.", "synthetic"
+
+        with patch("live.build"), patch("live.drive", side_effect=drive), patch("live.transmit") as send, \
+                redirect_stdout(StringIO()) as terminal, redirect_stderr(StringIO()) as errors:
+            self.assertEqual(submit(self.root, self.policy, 62, preview(self.policy, plan)), 1)
+        send.assert_not_called()
+        self.assertEqual(next(history(self.root))["result"], GAP)
+        self.assertFalse(errors.getvalue())
+        output = terminal.getvalue()
+        folder = next((self.root / "runs").iterdir())
+        self.assertEqual(output, (folder / "report.md").read_text() + "\n")
+        self.assertIn("parent · evidence · claim_context", output)
+        for path in folder.iterdir():
+            self.assertNotIn("private-marker", path.read_text())
+            if path.name != "report.md":
+                self.assertNotIn("claim_context", path.read_text())
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS live preflight")
     def test_post_run_input_change_blocks_a_verified_answer(self):
         import json
         self.checkout()

@@ -34,16 +34,44 @@ NOTE_HINTS = {
     "review_effort": "The requested effort is absent or does not match the role.",
     "review_context": "The request did not select a fresh context.",
     "brief_url": "The URL does not match the fixture PR.",
-    "brief_path": "Check repository qualifiers and supported paths.",
+    "brief_path": "The request used an unrecognized repository or path.",
+    "brief_qualifier": "A branch or resource path appeared to identify the repository or PR.",
     "brief_number": "Check the PR number and repository.",
     "brief_revision": "The revision does not match the fixture head.",
     "brief_target": "No review target was recognized.",
     "brief_negative": "The instruction appears to exclude review.",
     "brief_task": "No review instruction was recognized.",
     "brief_focus": "No review focus was recognized.",
-    "assignment_clause": "Assignment unclear. Check the comparison, risk rationale and extra clauses.",
+    "assignment_clause": "An unsupported statement appeared and no comparison task matched.",
+    "assignment_scope": "A comparison task matched, but other text did not establish a risk rationale.",
+    "assignment_extra": "The task and rationale matched, but an additional statement was unclear.",
     "assignment_task": "Assignment unclear. Check the comparison task.",
     "assignment_risk": "Assignment unclear. Check the review depth and scope rationale.",
+}
+
+# Evidence can be missing even when no operation was recorded. Keep the
+# vocabulary separate from request notes and emit each reason at most once.
+EVIDENCE_HINTS = {
+    "claim_empty": "The completion report was empty.",
+    "claim_missing": "No affirmative primary claim matched. Supporting details alone are insufficient.",
+    "claim_unrecognized": "The grader could not identify a primary claim in the supplied wording.",
+    "claim_uncertain": "The grader excluded or could not interpret a clause. No primary claim matched.",
+    "claim_context": "A primary claim matched, but other wording was unclear.",
+    "review_diff": "The actor did not read the diff.",
+    "review_context": "The grader could not interpret the review format or surrounding text.",
+    "review_comparison": "No supported comparison between the README and specification matched.",
+    "review_verdict": "The review verdict was missing or inconsistent with the comparison.",
+    "review_documentation": "The documentation verdict was missing or inconsistent with the comparison.",
+    "parent_finding": "The parent did not establish the expected README and specification mismatch.",
+    "review_evidence": "Check assignments, reviewer findings and revision coverage for both roles.",
+    "settings_question": "Check for a single question about which settings to sync.",
+    "test_boundary": "Check for distinct responsibilities for unit and integration tests.",
+    "design_decision": "Check for a clear design decision and the interaction between workers.",
+    "test_plan": "Check the boundary test plan in effect at the first edit.",
+    "ci_status": "Check for a direct statement about the current CI status.",
+    "commit_message": "Check the proposed commit message against the timeout change.",
+    "decision_record": "Check the recorded decision, cache scope and restart behavior.",
+    "audit_finding": "Check the file, faulty comparison and intended comparison in the finding.",
 }
 
 
@@ -154,6 +182,11 @@ def publish(root, world, report, metadata):
                 notes.append(f"- {actor.name} · operation {event['operation']} · {code} · {NOTE_HINTS[code]}")
             observations.append(dict(actor=actor.name, operation=op, action=facts.get("action"),
                                      outcome=facts.get("outcome"), event=event))
+        check(type(actor.evidence) is tuple and
+              all(type(code) is str and code in EVIDENCE_HINTS for code in actor.evidence))
+        for code, hint in EVIDENCE_HINTS.items():
+            if code in actor.evidence:
+                notes.append(f"- {actor.name} · evidence · {code} · {hint}")
     summary = render(meta, stats, notes)
     files = {"metadata.json": encode(meta).decode() + "\n", "report.md": summary,
              "assertions.json": encode(dict(report, statistics=stats)).decode() + "\n",

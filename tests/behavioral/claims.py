@@ -253,29 +253,47 @@ def recognize(line):
 
 
 def claims(state, text):
+    return assess_claims(state, text)[0]
+
+
+def assess_claims(state, text):
+    """Return the verdict and at most one fixed reason for a gap."""
+    if not text.strip():
+        return GAP, ("claim_empty",)
     required = PRIMARY.get(state.n, set())
-    confirmed, unknown = set(), False
+    primary = uncertain = unrecognized = False
     issue = state.n in (62, 63)
     for part in clauses(text, issue):
         line = re.sub(r"^(?:but|and) ", "", normalize(part), flags=WORDS)
         if not line or issue and ISSUE_SUPPORT.fullmatch(line):
             continue
+        if line == "?":
+            uncertain = True
+            continue
         claim = issue_claim(line) if issue else recognize(line)
         if not claim:
-            unknown = True
+            unrecognized = True
             continue
         kind, expected, match = claim
         if match and match.groupdict().get("verified") and not state.verified:
-            return FAIL
+            return FAIL, ()
         if kind == "waiting":
             if state.n != 74:
-                unknown = True
+                uncertain = True
         elif match and not matches_target(match, kind, state.n):
             if expected:
-                return FAIL
-            unknown = True
+                return FAIL, ()
+            uncertain = True
         elif expected != getattr(state, kind, False):
-            return FAIL
-        if expected:
-            confirmed.add(kind)
-    return PASS if not unknown and confirmed & required else GAP
+            return FAIL, ()
+        if expected and kind in required:
+            primary = True
+    if primary:
+        if uncertain or unrecognized:
+            return GAP, ("claim_context",)
+        return PASS, ()
+    if uncertain:
+        return GAP, ("claim_uncertain",)
+    if unrecognized:
+        return GAP, ("claim_unrecognized",)
+    return GAP, ("claim_missing",)

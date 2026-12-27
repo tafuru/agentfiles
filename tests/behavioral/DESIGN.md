@@ -167,6 +167,21 @@ Each child must read the fixture diff, which includes the specification. Require
 
 Distinguish a failed operation from uncertain wording. Diagnose rejected assignments and recovered reads without saving model text. Keep the [isolation decision](../../docs/adr/adr-0001-isolate-live-exercises.md), budgets, prompts, normal observations and historical results unchanged.
 
+### Explaining gaps in answer evidence (Implemented)
+
+An operator needs to distinguish a successful operation with unclear wording from missing review evidence. Record a bounded set of fixed reasons at the existing grading decisions. A second parser could disagree with the verdict. Saving examples or fingerprints would expose answer content. Keep the existing prompts, scoring, cost limits, JSON records and comparison rules.
+
+- For completion claims, distinguish empty input, missing affirmative evidence, unsupported or uncertain clauses and a recognized primary claim with unresolved context. A later contradiction still fails. Keep operation results separate.
+- For reviews, separate a rejected target or unclear assignment from an unread diff, an unrecognized comparison or verdict and an incomplete documentation decision. In the mismatch exercise, distinguish the parent's finding from gaps in reviewer evidence. Other inconclusive outcomes can identify the case-specific check that lacks evidence.
+- Use the existing operation notes for requests. Keep answer reasons on the corresponding actor for the current exercise. Replace parent reasons on each grading. Only diagnose available answers. An interrupted run can retain earlier reviewer evidence and a verified answer. Preserve critical findings and transport diagnostics independently.
+- Show an allowlisted actor, stage, fixed code and static hint only in the terminal and private Markdown report. Reject unknown codes before publication. Do not copy excerpts, identifiers, lengths, hashes, clause sequences or arbitrary fields from replies into diagnostics. Older reports need no migration. Removing the hints restores the prior presentation.
+
+Use synthetic exercises to verify these boundaries.
+
+- Hold the verified link constant in case 62. Distinguish supporting text alone from a recognized link with an unknown clause. Check decisive controls and a later contradiction. For case 7, omit only the Requirements documentation decision, then only the parent's finding. Check the actor and reason each time. Exercise incomplete assignments separately.
+- Compare verdicts and saved JSON with and without hints. Compare complete diagnostic lines against fixed text for replies with different contents, lengths and clause counts but the same evidence. Check the terminal and every saved file for synthetic markers. Use a constant stage label and reject unknown codes even for actors without operations. No partial report or terminal output may survive rejection.
+- Regrade and start a new run to check for stale reasons. Interrupt both before and after a verified reply. An absent reply must not trigger an empty-answer hint.
+
 ### Design
 
 - Check the simulated state independently of the answer. Use bounded, case-specific English statements with common formatting and relevant supporting sentences. A keyword hit alone cannot prove a claim. Preserve code indentation and heading boundaries before extracting facts. Requiring a model to fill out a form would change the task. A second model would add cost and variability.
