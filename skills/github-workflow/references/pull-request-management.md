@@ -14,6 +14,12 @@ Before opening a PR, including a Draft, or sending a revised patch, inspect the 
 
 Resolve blocking findings within scope and repeat affected checks and independent review after fixes. Report remaining blockers or missing required review and hold the affected submission. Use `git-workflow` for authorized pushes. When that workflow requests these checks, return the result without starting another push.
 
+### Collect PR-only evidence on a Draft
+
+If the sole reason for **Unverified** is a material check that can run only after publication and can run on a Draft, an authorized Draft may collect that evidence. Complete every required independent review and all available checks first. Require agreement on what remains unverified, why no local check suffices and what result would establish it. Hold for any blocker, missing review, other gap or stricter project rule.
+
+Limit publication to opening or updating the authorized Draft and any necessary branch push. Verify that no affected PR can deliver the revision automatically. Never convert an existing Ready PR or change delivery settings under this provision. Describe the missing evidence in the PR. Keep the verdict Unverified and the PR in Draft until the check runs on the intended revision. Reconcile the result with affected reviewers, including Requirements for the documentation gate. Require an overall patch Pass before Ready or merge. After a fix, repeat the normal checks and independent reviews.
+
 ## Publish within scope
 
 A text draft stays in the conversation unless another destination is requested. For a new GitHub PR, follow explicit instructions first. Default to Draft unless the user or their standing instructions request Ready when merge checks pass. Honor explicit requests to stay in Draft. If a required Draft is unavailable, report the limitation and provide the text.
