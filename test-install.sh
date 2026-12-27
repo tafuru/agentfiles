@@ -16,6 +16,76 @@ check_reviewers() {
     cmp "codex/agents/$name" "$1/$name"
   done
 }
+
+expect_usage() {
+  local status=0
+  ./install.sh "$@" || status=$?
+  [[ $status == 2 ]] || { echo "Expected usage error for $*" >&2; exit 1; }
+}
+expect_usage --install --check
+expect_usage ''
+expect_usage --unknown
+[[ ! -e "$HOME" && ! -e "$CODEX_HOME" ]]
+
+# Each failed preflight must leave the entire installation untouched.
+check_permissions() (
+  local area=$1 mode=$2 blocked action
+  export HOME="$sandbox/permissions-$area/home"
+  export CODEX_HOME="$sandbox/permissions-$area/codex"
+  local skills="$HOME/.agents/skills" agents="$CODEX_HOME/agents"
+  mkdir -p "$agents" "$HOME/.agents"
+  case "$area" in
+    parent) blocked="$HOME/.agents" ;;
+    codex) blocked="$CODEX_HOME" ;;
+    *) mkdir "$skills"; blocked="$skills" ;;
+  esac
+  trap 'chmod 755 "$blocked"' EXIT
+  for action in --check --install; do
+    chmod "$mode" "$blocked"
+    if [[ -w "$blocked" && -x "$blocked" ]]; then
+      echo "Skipping $area permission check for a privileged user" >&2
+      exit 0
+    fi
+    if ./install.sh "$action"; then echo "Unexpected success for $area $action" >&2; exit 1; fi
+    chmod 755 "$blocked"
+    [[ -z $(find "$agents" -mindepth 1 -print) ]]
+    [[ ! -e "$CODEX_HOME/AGENTS.md" && ! -L "$CODEX_HOME/AGENTS.md" ]]
+    if [[ "$area" == parent || "$area" == codex ]]; then
+      [[ ! -e "$skills" && ! -L "$skills" ]]
+    else
+      [[ -z $(find "$skills" -mindepth 1 -print) ]]
+    fi
+  done
+  ./install.sh
+  check_reviewers "$agents"
+  [[ -L "$CODEX_HOME/AGENTS.md" && -L "$skills/test-design" ]]
+)
+check_permissions skills 0555
+check_permissions parent 0555
+check_permissions codex 0555
+check_permissions search 0666
+
+# An inaccessible ancestor can hide an existing Codex installation.
+(
+  export HOME="$sandbox/hidden/home"
+  parent="$sandbox/hidden/parent"
+  export CODEX_HOME="$parent/codex"
+  ./install.sh
+  trap 'chmod 755 "$parent"' EXIT
+  chmod 600 "$parent"
+  if [[ -x "$parent" ]]; then
+    echo "Skipping ancestor permission check for a privileged user" >&2
+  elif ./install.sh --uninstall; then
+    echo "Unexpected removal with an inaccessible Codex home" >&2
+    exit 1
+  fi
+  chmod 755 "$parent"
+  check_reviewers "$CODEX_HOME/agents"
+  [[ -L "$CODEX_HOME/AGENTS.md" && -L "$HOME/.agents/skills/test-design" ]]
+  ./install.sh --uninstall
+  [[ ! -L "$HOME/.agents/skills/test-design" && ! -e "$CODEX_HOME/agents/test-reviewer.toml" ]]
+)
+
 mkdir -p "$skills" "$CODEX_HOME"
 old_skill=create-architectural-decision-record
 old_link="$skills/$old_skill"
@@ -49,6 +119,9 @@ local_prefs="$CODEX_HOME/AGENTS.local.md"
 printf '%s\n' 'private-language-marker' > "$local_prefs"
 ./install.sh
 [[ ! -L "$old_link" && ! -e "$old_link" ]] || exit 1
+expect_usage --uninstall --check
+[[ -L "$CODEX_HOME/AGENTS.md" && -L "$skills/code-review" ]]
+check_reviewers "$agents"
 ./install.sh
 cmp codex/AGENTS.md "$CODEX_HOME/AGENTS.md"
 check_reviewers "$agents"
@@ -153,6 +226,40 @@ unset CODEX_HOME
 fixture="$sandbox/checkout"
 mkdir "$fixture"
 cp -R install.sh codex skills "$fixture/"
+"$fixture/install.sh"
+fixture=$(cd "$fixture" && pwd -P)
+newline="$fixture"$'\n'
+mkdir "$newline"
+cp -R install.sh codex skills "$newline/"
+"$newline/install.sh" --uninstall
+check_reviewers "$HOME/.codex/agents"
+[[ -L "$HOME/.codex/AGENTS.md" && -L "$skills/test-design" ]]
+unlink "$fixture/skills/test-design/SKILL.md"
+if "$fixture/install.sh" --check; then exit 1; fi
+"$fixture/install.sh" --uninstall
+[[ ! -L "$skills/test-design" && ! -e "$skills/test-design" ]]
+cp skills/test-design/SKILL.md "$fixture/skills/test-design/"
+"$fixture/install.sh"
+mv "$fixture/skills" "$fixture/removed-skills"
+ln -s "$fixture/skills/code-review" "$skills/alias"
+ln -s "$fixture/skills/trailing"$'\n' "$skills/trailing"
+ln -s "$newline/skills/test-design" "$skills/foreign"
+echo local > "$skills/local"
+"$fixture/install.sh" --uninstall
+[[ ! -L "$HOME/.codex/AGENTS.md" && ! -e "$HOME/.codex/AGENTS.md" ]]
+for source in skills/*; do
+  link="$skills/${source##*/}"
+  [[ ! -L "$link" && ! -e "$link" ]]
+done
+for role in "${reviewers[@]}"; do
+  file="$HOME/.codex/agents/$role-reviewer.toml"
+  [[ ! -e "$file" && ! -L "$file" && ! -e "$HOME/.codex/agents/.$role-reviewer.toml.agentfiles" ]]
+done
+readlink -n "$skills/alias" | cmp - <(printf '%s' "$fixture/skills/code-review")
+readlink -n "$skills/trailing" | cmp - <(printf '%s\n' "$fixture/skills/trailing")
+readlink -n "$skills/foreign" | cmp - <(printf '%s' "$newline/skills/test-design")
+[[ -f "$skills/local" && $(cat "$skills/local") == local ]]
+mv "$fixture/removed-skills" "$fixture/skills"
 "$fixture/install.sh"
 : > "$fixture/codex/agents/test-reviewer.toml"
 if "$fixture/install.sh" --check; then exit 1; fi
