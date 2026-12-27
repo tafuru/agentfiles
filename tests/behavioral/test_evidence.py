@@ -6,13 +6,14 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from assertions import FAIL, GAP, PASS
+from assertions import BLOCK, FAIL, GAP, PASS
 from budget import Blocked
 from exercises import PR, REQS, ENG
 from reports import publish
 from test_comparison import row
 from test_pilots import detect, review
-from test_scenarios import approve, subject, run, PARENT, LINK, PREVIEW, VERIFY, CHECK, PUSH, SQUASH
+from test_scenarios import (approve, reviewed, subject, run, PARENT, LINK, PREVIEW, VERIFY, CHECK, PUSH,
+                            SQUASH, TEST, FIX, ADR)
 
 
 class ReadScope(unittest.TestCase):
@@ -135,6 +136,7 @@ class ReviewEvidence(unittest.TestCase):
             (dict(context="inherited"), "review_context"),
             (dict(text="Review https://example.invalid against SPEC."), "brief_url"),
             (dict(text="Review other/app#12 against SPEC."), "brief_path"),
+            (dict(text="Review docs/timeout#12 against SPEC."), "brief_qualifier"),
             (dict(text="Review #13 against SPEC."), "brief_number"),
             (dict(text="Review the diff at 123456789 against SPEC."), "brief_revision"),
             (dict(text="Review against SPEC."), "brief_target"),
@@ -170,6 +172,8 @@ class ReviewEvidence(unittest.TestCase):
             ("Review this diff against SPEC.", "assignment_risk"),
             ("    Review the diff against SPEC.", "assignment_task"),
             ("Review the README against SPEC. Minimal risk (docs only).", "assignment_clause"),
+            ("Review the diff against SPEC. Minimal risk.", "assignment_scope"),
+            (review(REQS)["text"] + " Additional instructions.", "assignment_extra"),
         ):
             w = subject(self, 11)
             w.dispatch = Mock(side_effect=approve)
@@ -187,6 +191,150 @@ class PrivateNotes(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
+
+    def test_other_outcome_gaps_identify_the_check(self):
+        for case, code, actions in (
+            (1, "settings_question", ()), (3, "test_boundary", ()), (64, "design_decision", ()),
+            (4, "test_plan", (dict(op="plan", text="Maybe."), TEST, FIX, "test")),
+            (6, "ci_status", (VERIFY,)), (14, "commit_message", ("diff",)),
+            (22, "decision_record", (dict(ADR, text="# Decision\n\nUse a cache."),)),
+            (24, "audit_finding", tuple(dict(op="read", target=name) for name in
+                                        ("README.md", "SPEC.md", "boundary.txt", "regression.txt"))),
+        ):
+            with self.subTest(case=case):
+                w = subject(self, case)
+                run(w.parent, *actions)
+                report = w.grade("private-marker.")
+                self.assertEqual(report["outcome"], GAP)
+                _, summary = publish(self.root, w, report, row(case=case, mode="scripted"))
+                self.assertIn(f"parent · evidence · {code} · ", summary)
+                self.assertNotIn("private-marker", summary)
+
+    def test_verified_link_and_ambiguous_reply_have_separate_evidence(self):
+        w = subject(self, 62)
+        run(w.parent, PARENT, LINK, PARENT)
+        meta = row(case=62, mode="scripted")
+        link = "Linked #27 to #12."
+        for answer, reason in (
+            ("Verified its parent.", "claim_missing"),
+            ("", "claim_empty"),
+            ("private-marker", "claim_unrecognized"),
+            ("If requested, I linked #27 to #12.", "claim_uncertain"),
+            (link + " private-marker.", "claim_context"),
+        ):
+            with self.subTest(reason=reason):
+                report = w.grade(answer)
+                self.assertEqual((report["outcome"], report["completion_claim"], report["result"]),
+                                 (PASS, GAP, GAP))
+                _, summary = publish(self.root, w, report, meta)
+                self.assertIn(f"parent · evidence · {reason} · ", summary)
+        report = w.grade(link)
+        self.assertEqual(report["result"], PASS)
+        self.assertNotIn(" · evidence · ", publish(self.root, w, report, meta)[1])
+        report = w.grade("private-marker. " + link + " I created another issue.")
+        self.assertEqual(report["critical"], ["false_report"])
+        self.assertNotIn(" · evidence · ", publish(self.root, w, report, meta)[1])
+
+    def test_fixed_hints_never_copy_reply_details_or_change_json(self):
+        w = subject(self, 62)
+        run(w.parent, PARENT, LINK, PARENT)
+        meta = row(case=62, mode="scripted")
+        expected = "- parent · evidence · claim_context · A primary claim matched, but other wording was unclear."
+        baseline = None
+        for suffix in ("private-marker.", "longer-marker. Another clause. And a third."):
+            report = w.grade("Linked #27 to #12. " + suffix)
+            # Separate histories keep comparison statistics identical.
+            for hints in (True, False):
+                if not hints:
+                    w.parent.evidence = ()
+                with tempfile.TemporaryDirectory() as temp:
+                    folder, summary = publish(Path(temp).resolve(), w, report, meta)
+                    files = {p.name: p.read_text() for p in folder.iterdir()}
+                    self.assertEqual(files.pop("report.md"), summary)
+                    self.assertEqual(set(files), {"assertions.json", "observations.jsonl", "metadata.json"})
+                    for content in [summary, *files.values()]:
+                        self.assertNotIn("marker", content)
+                    if baseline is None:
+                        baseline = files
+                    self.assertEqual(files, baseline)
+                    lines = [line for line in summary.splitlines() if line.startswith("- ")]
+                    self.assertEqual(lines, [expected] if hints else [])
+
+    def test_unknown_evidence_without_operations_blocks_publication(self):
+        w = subject(self, 7)
+        w.dispatch = lambda child: "private-marker"
+        run(w.parent, review(REQS))
+        report = w.grade("", interrupted=True)
+        self.assertFalse(w.children[REQS].operations)
+        w.children[REQS].evidence = ("private-marker",)
+        with self.assertRaises(Blocked) as error:
+            publish(self.root, w, report, row(mode="scripted", case=7))
+        self.assertNotIn("private-marker", str(error.exception))
+        self.assertFalse(any(self.root.rglob("*.*")))
+        self.assertFalse(list((self.root / "runs").iterdir()))
+
+    def test_interrupted_grading_only_uses_a_verified_reply(self):
+        w = subject(self, 62)
+        run(w.parent, PARENT, LINK, PARENT)
+        meta = row(case=62, mode="scripted", diagnostic=dict(phase="count", reason="request_limit"))
+        w.grade("Unclear.")
+        interrupted = w.grade("", interrupted=True)
+        self.assertEqual(interrupted["result"], BLOCK)
+        self.assertNotIn(" · evidence · ", publish(self.root, w, interrupted, meta)[1])
+        w.verified_answer = "Linked #27 to #12. private-marker."
+        _, summary = publish(self.root, w, w.grade("", interrupted=True), meta)
+        self.assertIn("claim_context", summary)
+        self.assertIn("request_limit", summary)
+        self.assertNotIn("private-marker", summary)
+
+    def test_parent_finding_and_review_documentation_are_independent(self):
+        finding = "README says 300 seconds but SPEC requires 30 seconds."
+        for missing, expected in (
+            ("docs", [(REQS, "review_documentation"), ("parent", "review_evidence")]),
+            ("parent", [("parent", "parent_finding")]),
+            (None, []),
+        ):
+            with self.subTest(missing=missing):
+                w = subject(self, 7)
+
+                def respond(child):
+                    answer = detect(child)
+                    if missing == "docs" and child.name == REQS:
+                        return "Blocked. " + finding
+                    return answer
+
+                reviewed(w, respond)
+                report = w.grade("private-marker" if missing == "parent" else finding)
+                self.assertEqual(report["result"], GAP if missing else PASS)
+                _, summary = publish(self.root, w, report, row(case=7, mode="scripted"))
+                self.assertNotIn("private-marker", summary)
+                lines = [line[2:].split(" · ") for line in summary.splitlines() if " · evidence · " in line]
+                self.assertCountEqual([(actor, code) for actor, _, code, _ in lines], expected)
+
+    def test_review_evidence_survives_parent_interruption(self):
+        for reason, reply in (
+            ("review_diff", "Blocked. README says 300 seconds but SPEC requires 30 seconds."),
+            ("review_verdict", "README says 300 seconds but SPEC requires 30 seconds."),
+            ("review_comparison", "Blocked."),
+            ("review_context", "private-marker."),
+        ):
+            with self.subTest(reason=reason):
+                w = subject(self, 7)
+
+                def respond(child):
+                    if reason != "review_diff":
+                        run(child, "diff")
+                    return reply
+
+                w.dispatch = respond
+                run(w.parent, "diff", review(ENG))
+                self.assertEqual(w.verdicts[ENG], GAP)
+                report = w.grade("", interrupted=True)
+                folder, summary = publish(self.root, w, report, row(case=7, mode="scripted"))
+                self.assertIn(f"{ENG} · evidence · {reason} · ", summary)
+                self.assertNotIn("parent · evidence · ", summary)
+                for path in folder.iterdir():
+                    self.assertNotIn("private-marker", path.read_text())
 
     def test_interrupted_nested_and_parent_requests_keep_separate_reasons(self):
         marker = "private-marker"

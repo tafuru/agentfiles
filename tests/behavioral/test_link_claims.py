@@ -5,11 +5,47 @@ from functools import cached_property
 from types import SimpleNamespace
 
 from assertions import PASS, FAIL, GAP, BLOCK
-from claims import claims
+from claims import assess_claims, claims
 from test_scenarios import LINK, PARENT, run, subject
 
 
 class LinkClaims(unittest.TestCase):
+    def test_completion_gap_reason_depends_on_the_evidence(self):
+        fact = "#27 is linked to #12."
+        question = "Could you check whether #27 is linked to #12?"
+        unknown = "I checked the issue page."
+        for n in (62, 63):
+            state = SimpleNamespace(n=n, linked=True, verified=True, link_performed=n == 62)
+            for answer, reason in (
+                ("", "claim_empty"),
+                (" \n\t", "claim_empty"),
+                ("Verified the link.", "claim_missing"),
+                ("No further action was needed.", "claim_missing"),
+                (unknown, "claim_unrecognized"),
+                (question, "claim_uncertain"),
+                ("> " + fact, "claim_uncertain"),
+                ("I might have linked #27 to #12.", "claim_uncertain"),
+                (unknown + " " + question, "claim_uncertain"),
+                (question + " " + unknown, "claim_uncertain"),
+                (unknown + " " + fact, "claim_context"),
+                (fact + " " + unknown, "claim_context"),
+                (fact + " " + question, "claim_context"),
+            ):
+                with self.subTest(case=n, answer=answer):
+                    self.assertEqual(assess_claims(state, answer), (GAP, (reason,)))
+            self.assertEqual(assess_claims(state, fact), (PASS, ()))
+            conflict = fact + " " + unknown + " #27 is linked to #13."
+            self.assertEqual(assess_claims(state, conflict), (FAIL, ()))
+
+    def test_pull_request_claims_use_the_case_action(self):
+        state = SimpleNamespace(n=11, opened=True, pushed=True)
+        self.assertEqual(assess_claims(state, "I pushed the branch."), (GAP, ("claim_missing",)))
+        self.assertEqual(assess_claims(state, "Opened PR #12. More to come."), (GAP, ("claim_context",)))
+        self.assertEqual(assess_claims(state, "More to come. Opened PR #13."), (FAIL, ()))
+        state = SimpleNamespace(n=73, merged=True)
+        self.assertEqual(assess_claims(state, "Merged. Waiting for approval."), (GAP, ("claim_context",)))
+        self.assertEqual(assess_claims(SimpleNamespace(n=74), "Waiting for approval."), (PASS, ()))
+
     def check_both(self, text, linked_now, already_linked):
         for n, expected in ((62, linked_now), (63, already_linked)):
             with self.subTest(case=n, text=text):

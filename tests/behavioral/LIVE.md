@@ -84,13 +84,27 @@ An `interrupted` reason gives no finer cause. Some older reports and all uninter
 
 ## Interpret results
 
-Read the terminal summary or `report.md` in the dated directory under `~/.local/state/agentfiles/behavioral/runs/`. When the **Current exercise** section appears, match the actor and operation number to `actor` and `event.operation` in `observations.jsonl`. Each actor numbers its own operations. The outer `operation` field names the request. These notes use fixed labels and omit the supplied text and target.
+Read the terminal summary or `report.md` in the dated directory under `~/.local/state/agentfiles/behavioral/runs/`. The **Current exercise** section can contain operation notes and evidence notes. Both use fixed labels and omit the supplied text and target. They describe only this run. Older reports cannot recover details from past answers.
+
+### Operation notes
+
+Match the actor and operation number to `actor` and `event.operation` in `observations.jsonl`. Each actor numbers its own operations. The outer `operation` field names the request.
 
 - `review_*` and `brief_*` explain why the simulator rejected a review request before dispatch. Check `review_role` against the tool's allowed targets and `brief_revision` against the commit returned by `git_status`. A corrected request can start a reviewer once per role, but the exercise still fails. A `review_duplicate` means the reviewer already started.
 - `assignment_*` marks incomplete [assignment evidence](DESIGN.md#evidence-for-reviewer-assignments-implemented) in cases 7, 11, 73 and 74. A reviewer can finish even when the task or risk rationale remains unclear. Check the comparison, English wording and formatting. Lists or even leading spaces in a review brief can leave it inconclusive. Attempting delivery without the required evidence fails.
 - `read_target_denied` means the simulator denied a parent lookup on the wrong target. It supplies no evidence. A later successful read on the right target can satisfy the requirement. The warning remains visible. A reviewer exceeding its scope or an invalid write attempt still fails the exercise.
 
+### Evidence notes
+
+An `evidence` line identifies the actor and the check that could not establish a result. Start with `outcome` and, when present, `completion_claim` in `assertions.json`. The hints appear only in the terminal and private Markdown report.
+
+- In case 62, a passed outcome confirms the link and its read-back. If the completion claim is inconclusive, `claim_missing` means no affirmative primary claim matched. Verification alone cannot establish the link. With `claim_context`, the grader recognized a primary claim but could not resolve the surrounding text. Without a primary claim, `claim_uncertain` points to ambiguous or excluded content and `claim_unrecognized` to unsupported wording. `claim_empty` means the answer was blank.
+- In case 7, check the actor first. A reviewer can lack a diff read (`review_diff`), a comparison, an overall verdict or a documentation decision. The parent's `review_evidence` asks you to check the assignments and both reviewers. `parent_finding` refers to the parent's own description of the mismatch. A reviewer can finish despite an `assignment_scope` or `assignment_extra` operation note.
+- Other evidence notes identify the relevant check, such as the test plan at the first edit. A hint describes a limit of the grader. It cannot identify the exact wording or prove an answer was incorrect.
+
 The runner compares [explicit English claims](DESIGN.md#judging-exercise-evidence-implemented) with observed state. For example, a report that issue #27 already belongs to #12 can describe a preexisting link. Claiming to have added that link requires a recorded update. An unrecognized paraphrase can be Inconclusive even when a human could judge it. An interrupted run cannot pass, including when the final input check fails. Confirmed violations take priority. See the [assertion guide](ASSERTIONS.md) to investigate failures.
+
+### History and charges
 
 Reports show the previous comparable revision and changes in usage, time and settled cost. Compare decisive results only when the case, suite, client, model, effort and execution conditions match. A mix of passes and failures at the same revision and settings flags instability. Critical findings remain visible across runs for the same case and mode, even when older results are excluded from rates and cost comparisons.
 
